@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api\Requests;
 
+use App\Models\Product\Product;
 use App\Services\OrderAudit;
 use Illuminate\Contracts\Validation\Validator;
 use Illuminate\Foundation\Http\FormRequest;
@@ -36,8 +37,32 @@ class CreateOrderRequest extends FormRequest
             'order_lines' => 'required|array',
             'order_lines.*.price' => 'required|numeric',
             'order_lines.*.product_id' => 'required|integer|exists:products,id',
-            'order_lines.*.quantity' => 'required|integer',
+            'order_lines.*.quantity' => 'required|integer|min:1',
             'order_lines.*.modifier_ids' => ['nullable', 'array', 'exists:modifiers,id'],
         ];
+    }
+
+    /**
+     * Prices come from the catalog, so each line must carry exactly one modifier from every group of its product.
+     */
+    public function after(): array
+    {
+        return [function (Validator $validator) {
+            if ($validator->errors()->isNotEmpty()) {
+                return;
+            }
+
+            foreach ($this->input('order_lines') as $index => $line) {
+                $selected = collect($line['modifier_ids'] ?? []);
+                $groups = Product::with('modifier_groups.modifiers')->find($line['product_id'])->modifier_groups
+                    ->filter(fn ($group) => $group->modifiers->isNotEmpty());
+                $valid = $selected->count() === $groups->count()
+                    && $groups->every(fn ($group) => $group->modifiers->whereIn('id', $selected)->count() === 1);
+
+                if (! $valid) {
+                    $validator->errors()->add("order_lines.$index.modifier_ids", 'The selected modifiers are invalid for this product.');
+                }
+            }
+        }];
     }
 }

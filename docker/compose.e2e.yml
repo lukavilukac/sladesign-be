@@ -1,0 +1,47 @@
+# Standalone browser-test stack: its own project, temporary SQLite database, uploads and asset build.
+name: webshop-cms-e2e
+
+services:
+  php:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    working_dir: /var/www/html
+    environment:
+      APP_CONFIG_CACHE: /tmp/config.php
+    volumes:
+      - ..:/var/www/html
+      - ./e2e.env:/var/www/html/.env:ro
+      - build:/var/www/html/public/build
+    tmpfs:
+      - /var/www/html/storage/app/public
+      - /var/www/html/storage/framework:mode=1777
+    command:
+      - sh
+      - -c
+      - |
+        mkdir -p storage/framework/views storage/framework/sessions storage/framework/cache/data
+        touch /tmp/e2e.sqlite
+        export APP_KEY="$$(php artisan key:generate --show)"
+        php artisan migrate --force --seed && cd public && exec php -S 0.0.0.0:8000 ../vendor/laravel/framework/src/Illuminate/Foundation/resources/server.php
+    healthcheck:
+      test: ["CMD", "php", "-r", "exit(@fsockopen('127.0.0.1', 8000) ? 0 : 1);"]
+      interval: 2s
+      retries: 30
+
+  playwright:
+    image: mcr.microsoft.com/playwright:v1.56.1-noble
+    ipc: host
+    working_dir: /var/www/html
+    depends_on:
+      php:
+        condition: service_healthy
+    volumes:
+      - ..:/var/www/html
+      - node_modules:/var/www/html/node_modules
+      - build:/var/www/html/public/build
+    command: sh -c "npm ci && npx vite build && npm run test:e2e"
+
+volumes:
+  node_modules:
+  build:

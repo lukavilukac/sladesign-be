@@ -202,3 +202,22 @@ Focused tests exercise real commits without wrapping the test in a transaction:
 ```sh
 docker compose -f docker/docker-compose.yml run --rm --no-deps php php artisan test --filter=OrderAuditTest
 ```
+
+## Order prices
+
+The server prices every order from the catalog (`OrderPricing`); prices sent by the storefront are only
+kept in the attempt payload. Each order line must contain exactly one modifier from every modifier group
+of its product. The shipping price and free-shipping threshold in the confirmation email must match the
+storefront (`CartContext.jsx`, `countries.jsx`).
+
+## Admin browser tests
+
+The Playwright tests in `tests/e2e` run against an isolated stack with a temporary SQLite database,
+temporary uploads, and its own asset build. They do not use `.env` or the local MySQL database.
+
+```sh
+docker compose -f docker/compose.e2e.yml run --rm playwright
+docker compose -f docker/compose.e2e.yml down -v
+```
+
+Run `down -v` before repeating them: the tests expect an empty catalog.

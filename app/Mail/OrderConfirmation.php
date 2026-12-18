@@ -3,6 +3,7 @@
 namespace App\Mail;
 
 use App\Models\Order\Order;
+use App\Models\Order\OrderPricing;
 use App\Models\User;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -47,7 +48,8 @@ class OrderConfirmation extends Mailable
             view: 'mail.order-confirmation',
             with: [
                 'order' => $this->order,
-                'user' => $this->user
+                'user' => $this->user,
+                'shippingPrice' => OrderPricing::shippingPrice($this->order),
             ]
         );
     }

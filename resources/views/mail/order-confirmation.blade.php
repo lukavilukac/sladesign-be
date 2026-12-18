@@ -43,7 +43,7 @@
 
     <tr>
         <td colspan="2" style="border: 1px solid #ddd; padding: 10px; text-align: right;"><strong>Dostava:</strong></td>
-        <td style="border: 1px solid #ddd; padding: 10px;"><strong>500 RSD</strong></td>
+        <td style="border: 1px solid #ddd; padding: 10px;"><strong>{{ $shippingPrice }} RSD</strong></td>
     </tr>
 
     <!-- Dodajte više redova sa proizvodima po potrebi -->
@@ -58,7 +58,7 @@
     <!-- Red za Ukupnu Sumu -->
     <tr>
         <td colspan="2" style="border: 1px solid #ddd; padding: 10px; text-align: right;"><strong>Ukupno:</strong></td>
-        <td style="border: 1px solid #ddd; padding: 10px;"><strong>{{$order->price + 500}} RSD</strong></td>
+        <td style="border: 1px solid #ddd; padding: 10px;"><strong>{{ $order->price + $shippingPrice }} RSD</strong></td>
     </tr>
     </tbody>
 </table>

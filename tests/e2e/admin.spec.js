@@ -1,0 +1,201 @@
+import { test, expect } from '@playwright/test';
+
+// Local admin created by AdminSeeder.
+const admin = { email: 'pera@admin.com', password: 'test1234' };
+
+// Each test builds on the catalog created by the previous ones.
+test.describe.configure({ mode: 'serial' });
+
+const errors = [];
+
+test.beforeEach(async ({ page }) => {
+    errors.length = 0;
+    page.on('pageerror', error => errors.push(error.message));
+    // Fonts and the avatar are the only external requests.
+    await page.route(url => url.hostname !== 'php', route => route.abort());
+});
+
+test.afterEach(() => expect(errors).toEqual([]));
+
+async function login(page, password = admin.password) {
+    await page.goto('/login');
+    await page.locator('#email').fill(admin.email);
+    await page.locator('#password').fill(password);
+    await page.getByRole('button', { name: 'Log in' }).click();
+}
+
+async function openAdmin(page, path) {
+    await login(page);
+    await expect(page).toHaveURL(/\/admin\/orders$/);
+    await page.goto(path);
+}
+
+async function save(page, path) {
+    await page.getByRole('button', { name: 'Save' }).click();
+    await expect(page).toHaveURL(new RegExp(`${path}$`));
+}
+
+async function chooseImage(page, section, name) {
+    await section.getByRole('button', { name: 'Add Image' }).click();
+    const dialog = page.getByRole('dialog');
+    await dialog.getByRole('button', { name }).click();
+    await dialog.getByRole('button', { name: 'Done' }).click();
+    await expect(dialog).toHaveCount(0);
+}
+
+async function chooseOption(page, label, name) {
+    await page.getByRole('button', { name: label }).click();
+    await page.getByRole('option', { name }).click();
+    await page.keyboard.press('Escape');
+}
+
+async function png(page) {
+    const base64 = await page.evaluate(() => {
+        const canvas = document.createElement('canvas');
+        canvas.width = 400;
+        canvas.height = 500;
+        const context = canvas.getContext('2d');
+        context.fillStyle = 'crimson';
+        context.fillRect(0, 0, 400, 500);
+        return canvas.toDataURL('image/png').split(',')[1];
+    });
+    return { name: 'test.png', mimeType: 'image/png', buffer: Buffer.from(base64, 'base64') };
+}
+
+test('login rejects a wrong password and logout ends the session', async ({ page }) => {
+    await page.goto('/admin/products');
+    await expect(page).toHaveURL(/\/login$/);
+    await login(page, 'wrong-password');
+    await expect(page.getByText('These credentials do not match our records.')).toBeVisible();
+    await login(page);
+    await expect(page).toHaveURL(/\/admin\/(orders|products)$/);
+    await page.getByRole('link', { name: 'Log out' }).click();
+    await expect(page).toHaveURL(/\/login$/);
+    await page.goto('/admin/products');
+    await expect(page).toHaveURL(/\/login$/);
+});
+
+for (const entity of ['product', 'category']) {
+    test(`${entity} images are uploaded, cropped and deleted`, async ({ page }) => {
+        await openAdmin(page, `/admin/${entity}/images`);
+        const file = await png(page);
+        for (const alt of [`${entity} keep`, `${entity} remove`]) {
+            await page.getByRole('button', { name: 'Upload Image', exact: true }).click();
+            const dialog = page.getByRole('dialog');
+            await dialog.locator('#image-alt').fill(alt);
+            await dialog.locator('input[type="file"]').setInputFiles(file);
+            await dialog.getByRole('button', { name: 'Confirm' }).click();
+            await expect(dialog).toHaveCount(0);
+            await expect(page.getByText(alt, { exact: true })).toBeVisible();
+        }
+        const removed = page.getByRole('listitem').filter({ hasText: `${entity} remove` });
+        const loaded = await removed.locator('img').evaluate(async image => { await image.decode(); return image.naturalWidth; });
+        expect(loaded).toBeGreaterThan(0);
+        await removed.getByRole('button', { name: 'Remove Image' }).click();
+        await page.getByRole('dialog').getByRole('button', { name: 'Confirm' }).click();
+        await expect(page.getByText(`${entity} remove`, { exact: true })).toHaveCount(0);
+        await expect(page.getByText(`${entity} keep`, { exact: true })).toBeVisible();
+    });
+}
+
+test('category is validated, created and translated', async ({ page }) => {
+    await openAdmin(page, '/admin/categories/new');
+    await page.getByRole('button', { name: 'Save' }).click();
+    await expect(page.getByText('The name field is required.')).toBeVisible();
+    await page.locator('#name').fill('Šnale');
+    await page.locator('#description').fill('Opis');
+    await chooseImage(page, page.locator('main'), 'category keep');
+    await save(page, '/admin/categories');
+
+    await page.getByRole('row', { name: /Šnale/ }).getByRole('link').click();
+    await expect(page.locator('#slug')).toHaveValue('snale');
+    await page.locator('#en_name').fill('Hairpins');
+    await page.locator('#en_slug').fill('hairpins');
+    await page.locator('#en_description').fill('Description');
+    await save(page, '/admin/categories');
+});
+
+test('modifier group and modifier are created and translated', async ({ page }) => {
+    await openAdmin(page, '/admin/modifier-groups/new');
+    await page.locator('#name').fill('Boja');
+    await save(page, '/admin/modifier-groups');
+    await page.getByRole('row', { name: /Boja/ }).getByRole('link').click();
+    await page.locator('#en_name').fill('Color');
+    await save(page, '/admin/modifier-groups');
+
+    await page.goto('/admin/modifiers/new');
+    await page.locator('#value').fill('Crvena');
+    await page.locator('#description').fill('Opis');
+    await page.locator('#price').fill('50');
+    await page.locator('form button[aria-haspopup="listbox"]').click();
+    await page.getByRole('option', { name: 'Boja' }).click();
+    await save(page, '/admin/modifiers');
+    await page.getByRole('row', { name: /Crvena/ }).getByRole('link').click();
+    await page.locator('#en_value').fill('Red');
+    await page.locator('#en_description').fill('Description');
+    await save(page, '/admin/modifiers');
+});
+
+test('product is created with relations and then appears in the translated API', async ({ page, request }) => {
+    await openAdmin(page, '/admin/products/new');
+    await page.locator('#name').fill('Masna');
+    await page.locator('#price').fill('2500');
+    await page.locator('#description').fill('Opis');
+    await chooseImage(page, page.locator('div.text-center').filter({ hasText: 'Add Main Image.' }), 'product keep');
+    await chooseImage(page, page.locator('div.text-center').filter({ hasText: 'Add Gallery Images.' }), 'product keep');
+    await chooseOption(page, 'Categories', 'Šnale');
+    await chooseOption(page, 'Modifier Groups', 'Boja');
+    await save(page, '/admin/products');
+
+    await page.getByRole('row', { name: /Masna/ }).getByRole('link').click();
+    await expect(page.getByRole('button', { name: /Šnale/ })).toBeVisible();
+    await expect(page.getByRole('button', { name: /Boja/ })).toBeVisible();
+    await page.locator('#en_name').fill('Bow');
+    await page.locator('#en_slug').fill('bow');
+    await page.locator('#en_description').fill('Description');
+    await save(page, '/admin/products');
+
+    const product = await (await request.get('/api/products/find-by-slug/bow', { headers: { Locale: 'en' } })).json();
+    expect(product).toMatchObject({ name: 'Bow', modifier_groups: [{ name: 'Color', modifiers: [{ value: 'Red' }] }] });
+    expect(product.product_images).toHaveLength(1);
+    const category = await (await request.get('/api/products/get-by-category-slug/hairpins', { headers: { Locale: 'en' } })).json();
+    expect(category.map(item => item.slug)).toEqual(['bow']);
+});
+
+test('a storefront order is priced by the server and managed by the admin', async ({ page, request }) => {
+    const product = await (await request.get('/api/products/find-by-slug/masna')).json();
+    const response = await request.post('/api/orders/create', { data: {
+        email_address: 'kupac@example.invalid', first_name: 'Test', last_name: 'Kupac', city: 'Beograd', postal_code: '11000',
+        country_name: 'Serbia', country_code: '381', phone_number: '601234567', address: 'Ulica 1', apartment: '', price: 1,
+        order_lines: [{ product_id: product.id, quantity: 2, price: 1, modifier_ids: [product.modifier_groups[0].modifiers[0].id] }]
+    } });
+    expect(response.status()).toBe(201);
+
+    await openAdmin(page, '/admin/orders');
+    const card = page.locator('li').filter({ hasText: 'Test Kupac' }); // Draggable cards have the button role
+    await expect(card).toContainText('5100');
+    await card.getByRole('button', { name: 'Details' }).click();
+    await expect(page.getByRole('dialog')).toContainText('kupac@example.invalid');
+    await expect(page.getByRole('dialog')).toContainText('Boja: Crvena');
+
+    await page.goto('/admin/table-orders');
+    const row = page.getByRole('row', { name: /Test Kupac/ });
+    await row.getByRole('button', { name: 'Pending' }).click();
+    await page.getByRole('menuitem').getByText('Sent', { exact: true }).click();
+    await expect(row.getByRole('button', { name: 'Sent' })).toBeVisible();
+
+    await row.getByRole('link', { name: /View/ }).click();
+    await expect(page.getByText(/^5100(\.00)? rsd$/)).toBeVisible();
+    await expect(page.getByLabel('Order history').getByText('Order updated')).toBeVisible();
+});
+
+test('order attempts can be filtered', async ({ page }) => {
+    await openAdmin(page, '/admin/order-attempts');
+    await page.getByLabel('Attempt status').selectOption('created');
+    await page.getByRole('button', { name: 'Filter' }).click();
+    await expect(page).toHaveURL(/status=created/);
+    await page.locator('tbody a').first().click();
+    await expect(page.getByRole('heading', { name: /^Attempt / })).toBeVisible();
+    await page.goto('/admin/order-attempts?status=failed');
+    await expect(page.getByText('No attempts found.')).toBeVisible();
+});

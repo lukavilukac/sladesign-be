@@ -50,3 +50,5 @@ coverage/
 *.dump
 
 /public/vendor/log-viewer/
+
+/test-results/

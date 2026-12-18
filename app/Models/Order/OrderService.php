@@ -74,6 +74,7 @@ class OrderService
                     $audit->record('shipping_prepared', properties: ['shipping' => $shipping->getAttributes()]);
 
                     $phase = 'order';
+                    $data = app(OrderPricing::class)->apply($data);
                     $order = Order::create([
                         'user_id' => $user->id, 'order_date' => now(),
                         'order_status_id' => $data['order_status_id'] ?? Order::PENDING,
