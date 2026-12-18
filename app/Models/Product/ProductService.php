@@ -63,7 +63,7 @@ class ProductService
             'product_translations' => function ($query) use ($locale) {
                 $query->where('locale', $locale);
             }
-        ])->find($id);
+        ])->findOrFail($id);
 
         return $this->translateForAdimn($product, $locale);
     }

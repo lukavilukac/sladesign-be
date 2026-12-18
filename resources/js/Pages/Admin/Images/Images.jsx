@@ -11,7 +11,7 @@ const Images = ({ images, ratioWidth, ratioHeight, entity }) => {
     const [openRemoveImageModal, setOpenRemoveImageModal] = useState(false);
     const [imageToRemove, setImageToRemove] = useState(null);
     const [imageType, setImageType] = useState(null);
-    const { url, component } = usePage();
+    const { url, props: { errors } } = usePage();
     const [alt, setAlt] = useState('');
 
     const removeImage = (image) => {
@@ -83,6 +83,7 @@ const Images = ({ images, ratioWidth, ratioHeight, entity }) => {
                         </>
                     )}
                 </form>
+                {errors.image && <p role="alert" className="mt-4 text-sm text-red-600">{errors.image}</p>}
             </div>
 
             <button

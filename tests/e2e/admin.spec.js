@@ -185,8 +185,23 @@ test('a storefront order is priced by the server and managed by the admin', asyn
     await expect(row.getByRole('button', { name: 'Sent' })).toBeVisible();
 
     await row.getByRole('link', { name: /View/ }).click();
-    await expect(page.getByText(/^5100(\.00)? rsd$/)).toBeVisible();
+    await expect(page.getByText(/^5100(\.00)? rsd$/).first()).toBeVisible();
+    await expect(page.getByText('381601234567').first()).toBeVisible();
+    await expect(page.getByText('11000', { exact: true })).toBeVisible();
+    await expect(page.getByText(/^2 × Masna/)).toBeVisible();
+    await expect(page.getByText('0 rsd', { exact: true })).toBeVisible();
     await expect(page.getByLabel('Order history').getByText('Order updated')).toBeVisible();
+});
+
+test('an image in use and a file that is not an image are rejected', async ({ page }) => {
+    await openAdmin(page, '/admin/product/images');
+    await page.locator('main input[type="file"]').setInputFiles({ name: 'a.txt', mimeType: 'text/plain', buffer: Buffer.from('text') });
+    await page.getByRole('button', { name: 'Upload', exact: true }).click();
+    await expect(page.getByRole('alert')).toContainText('must be an image');
+    await page.getByRole('listitem').filter({ hasText: 'product keep' }).getByRole('button', { name: 'Remove Image' }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Confirm' }).click();
+    await expect(page.getByRole('alert')).toContainText('main image of a product');
+    await expect(page.getByText('product keep', { exact: true })).toBeVisible();
 });
 
 test('order attempts can be filtered', async ({ page }) => {

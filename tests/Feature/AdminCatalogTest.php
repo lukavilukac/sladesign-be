@@ -112,6 +112,55 @@ class AdminCatalogTest extends TestCase
         $this->assertSame([], Storage::disk('public')->allFiles());
     }
 
+    public function test_deleting_a_category_image_keeps_the_product_image_with_the_same_id(): void
+    {
+        Storage::fake('public');
+        $product = ProductImage::create(['path' => '/a.jpg', 'title' => 'a.jpg']);
+        $category = CategoryImage::create(['path' => '/b.jpg', 'title' => 'b.jpg']);
+        $this->assertSame($product->id, $category->id);
+
+        $this->delete("/admin/category/images/{$category->id}/delete")->assertRedirect('/admin/category/images');
+
+        $this->assertDatabaseCount('category_images', 0);
+        $this->assertDatabaseCount('product_images', 1);
+    }
+
+    public function test_a_main_image_in_use_is_not_deleted(): void
+    {
+        Storage::fake('public');
+        Storage::disk('public')->put('product/a.jpg', 'image');
+        Storage::disk('public')->put('category/a.jpg', 'image');
+        $productImage = ProductImage::create(['path' => '/a.jpg', 'title' => 'a.jpg']);
+        $categoryImage = CategoryImage::create(['path' => '/a.jpg', 'title' => 'a.jpg']);
+        Product::create(['name' => 'A', 'slug' => 'a', 'description' => 'A', 'price' => 1, 'product_image_id' => $productImage->id]);
+        Category::create(['name' => 'A', 'slug' => 'a', 'description' => 'A', 'category_image_id' => $categoryImage->id]);
+
+        foreach (['product', 'category'] as $entity) {
+            $this->delete("/admin/$entity/images/1/delete")->assertRedirect("/admin/$entity/images")->assertSessionHasErrors('image');
+            $this->assertDatabaseCount($entity.'_images', 1);
+            Storage::disk('public')->assertExists($entity.'/a.jpg');
+        }
+    }
+
+    public function test_only_images_can_be_uploaded(): void
+    {
+        Storage::fake('public');
+        foreach ([[], ['image' => UploadedFile::fake()->create('a.pdf', 10, 'application/pdf')],
+            ['image' => UploadedFile::fake()->createWithContent('a.png', 'not an image')]] as $data) {
+            $this->post('/admin/product/images/upload', $data)->assertSessionHasErrors('image');
+        }
+        $this->assertDatabaseCount('product_images', 0);
+        $this->assertSame([], Storage::disk('public')->allFiles());
+    }
+
+    public function test_unknown_records_return_not_found(): void
+    {
+        foreach (['products/999', 'categories/999', 'modifiers/999', 'modifier-groups/999', 'orders/999', 'unknown/images'] as $path) {
+            $this->get('/admin/'.$path)->assertNotFound();
+        }
+        $this->delete('/admin/product/images/999/delete')->assertNotFound();
+    }
+
     public function test_every_admin_route_requires_an_admin(): void
     {
         $routes = collect(app('router')->getRoutes())->filter(fn ($route) => str_starts_with((string) $route->getName(), 'admin.'));

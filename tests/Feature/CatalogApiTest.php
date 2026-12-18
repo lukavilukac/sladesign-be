@@ -14,6 +14,7 @@ use App\Models\Product\Product;
 use App\Models\Product\ProductTranslation;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 use Tests\TestCase;
 
 class CatalogApiTest extends TestCase
@@ -91,5 +92,30 @@ class CatalogApiTest extends TestCase
             ->assertJsonMissingPath('0.price')
             ->assertJsonPath('2.type', $expected['category_type'])
             ->assertJsonPath('2.slug', $expected['category_slug']);
+    }
+
+    public function test_untranslated_catalog_falls_back_to_the_default_language(): void
+    {
+        ProductTranslation::query()->delete();
+        CategoryTranslation::query()->delete();
+        ModifierGroupTranslation::query()->delete();
+        ModifierTranslation::query()->delete();
+        $headers = ['Locale' => 'en'];
+
+        $this->getJson('/api/products/find-by-slug/masna', $headers)->assertOk()
+            ->assertJsonPath('name', 'Masna')
+            ->assertJsonPath('modifier_groups.0.name', 'Velicina')
+            ->assertJsonPath('modifier_groups.0.modifiers.0.value', 'Velika')
+            ->assertJsonPath('modifier_groups.0.modifiers.0.description', 'Opis');
+        $this->getJson('/api/products/get-by-category-slug/ukrasi', $headers)->assertOk()
+            ->assertJsonPath('0.slug', 'masna');
+    }
+
+    #[TestWith(['sr'])]
+    #[TestWith(['en'])]
+    public function test_unknown_slugs_return_not_found(string $locale): void
+    {
+        $this->getJson('/api/products/find-by-slug/missing', ['Locale' => $locale])->assertNotFound();
+        $this->getJson('/api/products/get-by-category-slug/missing', ['Locale' => $locale])->assertNotFound();
     }
 }

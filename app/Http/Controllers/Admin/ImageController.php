@@ -2,10 +2,12 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Models\Category\Category;
 use App\Models\Image\CategoryImage\CategoryImage;
 use App\Models\Image\CategoryImage\ImageCategoryUploadService;
 use App\Models\Image\ProductImage\ImageProductUploadService;
 use App\Models\Image\ProductImage\ProductImage;
+use App\Models\Product\Product;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use Inertia\Inertia;
@@ -16,12 +18,14 @@ class ImageController
     private array $conf = [
         'product' => [
             'class' => ProductImage::class,
+            'owner' => Product::class,
             'service' => ImageProductUploadService::class,
             'ratioWidth' => 4,
             'ratioHeight' => 5
         ],
         'category' => [
             'class' => CategoryImage::class,
+            'owner' => Category::class,
             'service' => ImageCategoryUploadService::class,
             'ratioWidth' => 4,
             'ratioHeight' => 5
@@ -44,12 +48,13 @@ class ImageController
 
     public function upload($entity, Request $request)
     {
-        $file = $request->file('image');
-        $alt = $request->get('alt');
+        $data = $request->validate([
+            'image' => 'required|image|mimes:jpg,jpeg,png,gif,bmp,webp|dimensions:min_width=1,min_height=1',
+            'alt' => 'nullable|string|max:255',
+        ]);
 
         $uploadService = new $this->conf[$entity]['service'];
-
-        $uploadService->upload($file, $alt, true);
+        $uploadService->upload($data['image'], $data['alt'] ?? null, true);
 
         session()->flash('message', ucfirst($entity) . ' Image successfully Uploaded!');
 
@@ -58,16 +63,19 @@ class ImageController
 
     public function delete($entity, $id)
     {
-        //todo - check if image is connected to some product or category...
-        $image = ProductImage::find($id);
-        if (!$image) {
-            $image = CategoryImage::find($id);
+        // Product and category images have separate tables with overlapping ids.
+        $image = $this->conf[$entity]['class']::findOrFail($id);
+
+        if ($this->conf[$entity]['owner']::where($entity . '_image_id', $image->id)->exists()) {
+            return to_route('admin.images.index', $entity)
+                ->withErrors(['image' => "This image is the main image of a $entity. Choose another main image first."]);
         }
+
+        $image->delete();
         Storage::disk('public')->delete($entity . '/' . $image->title);
         if (!empty($image->thumbnail_path)) {
             Storage::disk('public')->delete($entity . '/thumbnails/' . $image->title);
         }
-        $image->delete();
 
         session()->flash('message', 'Image is deleted successfully!');
 

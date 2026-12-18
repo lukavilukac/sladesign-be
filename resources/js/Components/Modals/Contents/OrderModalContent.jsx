@@ -52,7 +52,7 @@ const OrderModalContent = ({setOpenModal, order, address}) => {
                                     <div className="shrink-0">
                                         <img className="h-7 w-7 rounded-full" src={orderLine.product.product_image.path} alt="" />
                                     </div>
-                                    <span className="ml-2">{orderLine.product.name}</span>
+                                    <span className="ml-2">{orderLine.quantity} × {orderLine.product.name} ({orderLine.price} rsd)</span>
                                     <div className="ml-2">
                                         {orderLine.modifiers.map(modifier => (
                                             <div key={modifier.id} className="ml-2">{modifier.modifier_group.name}: {modifier.value}: {modifier.description}; {modifier.price} rsd</div>

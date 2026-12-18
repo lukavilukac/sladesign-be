@@ -56,7 +56,7 @@ Route::middleware(['web', 'auth', 'admin'])->prefix('admin')->name('admin.')->gr
         Route::put('{id}/update', [\App\Http\Controllers\Admin\ModifierController::class, 'update'])->name('update');
     });
     //images
-    Route::prefix('{entity}/images')->name('images.')->group(function () {
+    Route::prefix('{entity}/images')->whereIn('entity', ['product', 'category'])->name('images.')->group(function () {
         Route::get('', [\App\Http\Controllers\Admin\ImageController::class, 'index'])->name('index');
         Route::post('upload', [\App\Http\Controllers\Admin\ImageController::class, 'upload'])->name('upload');
         Route::delete('{id}/delete', [\App\Http\Controllers\Admin\ImageController::class, 'delete'])->name('delete');

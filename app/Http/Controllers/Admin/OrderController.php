@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Models\Order\Order;
+use App\Models\Order\OrderPricing;
 use App\Models\Order\OrderService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
@@ -30,6 +31,7 @@ class OrderController
         abort_unless($order, 404);
         return Inertia::render('Admin/Orders/Order', [
             'order' => $order,
+            'shippingPrice' => OrderPricing::shippingPrice($order),
             'attempts' => \App\Models\Order\OrderAttempt::where('order_id', $order->id)
                 ->get(['id', 'status', 'created_at']),
         ]);

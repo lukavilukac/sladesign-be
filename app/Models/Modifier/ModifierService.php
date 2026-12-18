@@ -59,7 +59,7 @@ class ModifierService
             'modifier_translations' => function ($query) use ($locale) {
                 $query->where('locale', $locale);
             }
-        ])->find($id);
+        ])->findOrFail($id);
 
         return $this->translateForAdimn($modifier, $locale);
     }

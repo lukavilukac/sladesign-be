@@ -27,7 +27,7 @@ class ModifierGroupService
             'modifier_group_translations' => function ($query) use ($locale) {
                 $query->where('locale', $locale);
             }
-        ])->find($id);
+        ])->findOrFail($id);
 
         return $this->translateForAdimn($modifierGroup, $locale);
     }

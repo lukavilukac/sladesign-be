@@ -61,7 +61,7 @@ class CategoryService
             'category_translations' => function ($query) use ($locale) {
                 $query->where('locale', $locale);
             }
-        ])->find($id);
+        ])->findOrFail($id);
 
         return $this->translateForAdimn($category, $locale);
     }

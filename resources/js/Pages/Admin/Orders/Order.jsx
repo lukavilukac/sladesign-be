@@ -10,7 +10,8 @@ const address = (order) => {
     return shipTo.country + ', ' + shipTo.city + ', ' + shipTo.address;
 }
 
-const Order = ({order, attempts = []}) => {
+const Order = ({order, shippingPrice, attempts = []}) => {
+    const contact = order.shipping ?? order.user;
     const [orderStatus, setOrderStatus] = useState(order.order_status_id);
 
     return <AdminLayout>
@@ -35,8 +36,28 @@ const Order = ({order, attempts = []}) => {
                         <dd className="mt-1 text-sm leading-6 text-gray-700 sm:col-span-2 sm:mt-0">{address(order)}</dd>
                     </div>
                     <div className="px-4 py-6 sm:grid sm:grid-cols-3 sm:gap-4 sm:px-6">
+                        <dt className="text-sm font-medium text-gray-900">Phone</dt>
+                        <dd className="mt-1 text-sm leading-6 text-gray-700 sm:col-span-2 sm:mt-0">{contact.phone_number}</dd>
+                    </div>
+                    <div className="px-4 py-6 sm:grid sm:grid-cols-3 sm:gap-4 sm:px-6">
+                        <dt className="text-sm font-medium text-gray-900">Apartment</dt>
+                        <dd className="mt-1 text-sm leading-6 text-gray-700 sm:col-span-2 sm:mt-0">{contact.apartment || '-'}</dd>
+                    </div>
+                    <div className="px-4 py-6 sm:grid sm:grid-cols-3 sm:gap-4 sm:px-6">
+                        <dt className="text-sm font-medium text-gray-900">Postal Code</dt>
+                        <dd className="mt-1 text-sm leading-6 text-gray-700 sm:col-span-2 sm:mt-0">{contact.postal_code || '-'}</dd>
+                    </div>
+                    <div className="px-4 py-6 sm:grid sm:grid-cols-3 sm:gap-4 sm:px-6">
                         <dt className="text-sm font-medium text-gray-900">Price</dt>
                         <dd className="mt-1 text-sm leading-6 text-gray-700 sm:col-span-2 sm:mt-0">{order.price} rsd</dd>
+                    </div>
+                    <div className="px-4 py-6 sm:grid sm:grid-cols-3 sm:gap-4 sm:px-6">
+                        <dt className="text-sm font-medium text-gray-900">Shipping</dt>
+                        <dd className="mt-1 text-sm leading-6 text-gray-700 sm:col-span-2 sm:mt-0">{shippingPrice} rsd</dd>
+                    </div>
+                    <div className="px-4 py-6 sm:grid sm:grid-cols-3 sm:gap-4 sm:px-6">
+                        <dt className="text-sm font-medium text-gray-900">Total</dt>
+                        <dd className="mt-1 text-sm leading-6 text-gray-700 sm:col-span-2 sm:mt-0">{Number(order.price) + shippingPrice} rsd</dd>
                     </div>
                     <div className="px-4 py-6 sm:grid sm:grid-cols-3 sm:gap-4 sm:px-6">
                         <dt className="text-sm font-medium text-gray-900">Created At</dt>
@@ -58,7 +79,7 @@ const Order = ({order, attempts = []}) => {
                                     <div className="shrink-0">
                                         <img className="h-7 w-7 rounded-full" src={orderLine.product.product_image.path} alt="" />
                                     </div>
-                                    <span className="ml-2">{orderLine.product.name}</span>
+                                    <span className="ml-2">{orderLine.quantity} × {orderLine.product.name} ({orderLine.price} rsd)</span>
                                     <div className="ml-2">
                                         {orderLine.modifiers.map(modifier => (
                                             <div key={modifier.id} className="ml-2">{modifier.modifier_group.name}: {modifier.value}: {modifier.description}; {modifier.price} rsd</div>

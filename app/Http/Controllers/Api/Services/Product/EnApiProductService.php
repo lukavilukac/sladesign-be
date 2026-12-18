@@ -41,6 +41,16 @@ class EnApiProductService implements IApiProductServiceInterface
             ->where('locale', 'en')
             ->first();
 
+        if (! $productTranslation) {
+            // Lists link untranslated products by their default slug.
+            $product = Product::with('product_image', 'modifier_groups.modifiers', 'product_images')
+                ->where('slug', $slug)
+                ->firstOrFail();
+            $this->translateModifiersAndModifierGroupsForProduct($product);
+
+            return $product;
+        }
+
         $product = $productTranslation->product->load(['product_image', 'product_images']);
 
         $product->name = $productTranslation->name ?: $product->name;
@@ -76,11 +86,12 @@ class EnApiProductService implements IApiProductServiceInterface
     private function translateModifiersAndModifierGroupsForProduct(&$product)
     {
         foreach ($product->modifier_groups as $modifier_group) {
-            $modifier_group->name = $modifier_group->modifier_group_translations()->where('locale', 'en')->first()->name;
+            $groupTranslation = $modifier_group->modifier_group_translations()->where('locale', 'en')->first();
+            $modifier_group->name = $groupTranslation?->name ?: $modifier_group->name;
             foreach ($modifier_group->modifiers as $modifier) {
-                $modifier->modifier_translations()->where('locale', 'en')->first()->name;
-                $modifier->value = $modifier->modifier_translations()->where('locale', 'en')->first()->name;
-                $modifier->description = $modifier->modifier_translations()->where('locale', 'en')->first()->description;
+                $translation = $modifier->modifier_translations()->where('locale', 'en')->first();
+                $modifier->value = $translation?->name ?: $modifier->value;
+                $modifier->description = $translation?->description ?: $modifier->description;
             }
         }
     }

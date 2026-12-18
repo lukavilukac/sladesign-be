@@ -39,6 +39,11 @@ class EnApiCategoryService implements IApiCategoryServiceInterface
             ->where('locale', 'en')
             ->first();
 
+        if (! $categoryTranslation) {
+            // Lists link untranslated categories by their default slug.
+            return Category::with('category_image')->where('slug', $slug)->firstOrFail();
+        }
+
         $category = $categoryTranslation->category->load(['category_image']);
 
         $category->name = $categoryTranslation->name ?: $category->name;

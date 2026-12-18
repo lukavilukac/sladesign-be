@@ -20,6 +20,6 @@ class ApiCategoryService implements IApiCategoryServiceInterface
 
     public function findCategoryBySlug(string $slug): Category
     {
-        return Category::where('slug', $slug)->first();
+        return Category::where('slug', $slug)->firstOrFail();
     }
 }

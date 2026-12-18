@@ -21,7 +21,7 @@ class ApiProductService implements IApiProductServiceInterface
     {
         return Product::with('product_image', 'modifier_groups.modifiers', 'product_images')
             ->where('slug', $slug)
-            ->first();
+            ->firstOrFail();
     }
 
     public function getProductsByCategory(Category $category): \Illuminate\Support\Collection
