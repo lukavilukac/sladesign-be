@@ -68,7 +68,7 @@ class OrderPricingTest extends TestCase
 
     public static function shippingPrices(): array
     {
-        return [[5999.99, '500 RSD', '6.499,99 RSD'], [6000, 'Besplatna', '6.000 RSD']];
+        return [[5999.99, '550 RSD', '6.549,99 RSD'], [6000, 'Besplatna', '6.000 RSD']];
     }
 
     #[DataProvider('shippingPrices')]
@@ -117,11 +117,11 @@ class OrderPricingTest extends TestCase
         $product = $this->product(5400);
         $this->order($product, 1)->assertCreated();
         $order = Order::sole();
-        $this->assertSame(500, $order->shipping_price);
+        $this->assertSame(550, $order->shipping_price);
         $order->update(['price' => 9000]);
-        $this->assertSame(500, OrderPricing::shippingPrice($order->fresh()));
+        $this->assertSame(550, OrderPricing::shippingPrice($order->fresh()));
 
-        // Orders from before the column was added were free from 5000.
+        // Orders from before the column was added paid 500 and were free from 5000.
         $path = ['--path' => ['database/migrations/2026_12_19_100000_add_shipping_price_to_orders_table.php']];
         $this->artisan('migrate:rollback', $path)->assertExitCode(0);
         $cheap = DB::table('orders')->insertGetId(['user_id' => $order->user_id, 'shipping_id' => $order->shipping_id,

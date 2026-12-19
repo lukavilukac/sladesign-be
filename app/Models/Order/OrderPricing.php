@@ -10,7 +10,7 @@ use App\Models\Product\Product;
  */
 class OrderPricing
 {
-    const SHIPPING_PRICE = 500;
+    const SHIPPING_PRICE = 550;
 
     const FREE_SHIPPING_FROM = 6000;
 
