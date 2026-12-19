@@ -191,7 +191,8 @@ test('a storefront order is priced by the server and managed by the admin', asyn
     await expect(page.getByText('11000', { exact: true })).toBeVisible();
     await expect(page.getByText('Zvonite dvaput', { exact: true })).toBeVisible();
     await expect(page.getByText(/^2 × Masna/)).toBeVisible();
-    await expect(page.getByText('0 rsd', { exact: true })).toBeVisible();
+    await expect(page.getByText('500 rsd', { exact: true })).toBeVisible();
+    await expect(page.getByText('5600 rsd', { exact: true })).toBeVisible();
     await expect(page.getByLabel('Order history').getByText('Order updated')).toBeVisible();
 });
 

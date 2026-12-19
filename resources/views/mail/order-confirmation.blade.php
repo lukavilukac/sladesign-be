@@ -16,9 +16,9 @@
 <!-- Detalji Narudžbine -->
 <h1 style="text-align: center; color: #333;">Potvrda Narudžbine</h1>
 
-<p>Zdravo, {{$user->first_name}} {{$user->last_name}}</p>
+<p>Zdravo, {{$user->first_name}} {{$user->last_name}},</p>
 
-<p>Vaša narudžbina sa sledećim detaljima je potvrđena:</p>
+<p>Vaša narudžbina sa sledećim detaljima je potvrđena.</p>
 
 @include('mail.order-details')
 

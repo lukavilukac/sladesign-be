@@ -207,7 +207,7 @@ docker compose -f docker/docker-compose.yml run --rm --no-deps php php artisan t
 
 The server prices every order from the catalog (`OrderPricing`); prices sent by the storefront are only
 kept in the attempt payload. Each order line must contain exactly one modifier from every modifier group
-of its product. The shipping price and free-shipping threshold in the confirmation email must match the
+of its product. The shipping price is saved with the order. It and the free-shipping threshold must match the
 storefront (`CartContext.jsx`, `countries.jsx`).
 
 ## Order note

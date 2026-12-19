@@ -12,7 +12,7 @@ class OrderPricing
 {
     const SHIPPING_PRICE = 500;
 
-    const FREE_SHIPPING_FROM = 5000;
+    const FREE_SHIPPING_FROM = 6000;
 
     /**
      * Replaces the price of each line (unit price including modifiers) and of the order (subtotal without shipping).
@@ -40,11 +40,19 @@ class OrderPricing
     /**
      * Keep in sync with the storefront (CartContext.jsx and countries.jsx).
      */
+    public static function currentShippingPrice(?string $country, float|int|string $price): int
+    {
+        $isSerbia = in_array($country, ['Serbia', 'Srbija'], true);
+
+        return $isSerbia && $price >= self::FREE_SHIPPING_FROM ? 0 : self::SHIPPING_PRICE;
+    }
+
+    /**
+     * Saved with the order, so that a later change of the delivery price does not change old orders.
+     */
     public static function shippingPrice(Order $order): int
     {
-        $isSerbia = in_array($order->shipping?->country, ['Serbia', 'Srbija'], true);
-
-        return $isSerbia && $order->price >= self::FREE_SHIPPING_FROM ? 0 : self::SHIPPING_PRICE;
+        return $order->shipping_price ?? self::currentShippingPrice($order->shipping?->country, $order->price);
     }
 
     /**

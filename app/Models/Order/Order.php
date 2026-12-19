@@ -15,7 +15,7 @@ class Order extends Model
     const DONE = 4;
     const FAILED = 5;
 
-    protected $fillable = ['order_date', 'shipping_id', 'user_id', 'price', 'order_status_id', 'note'];
+    protected $fillable = ['order_date', 'shipping_id', 'user_id', 'price', 'order_status_id', 'note', 'shipping_price'];
 
     public function shipping()
     {

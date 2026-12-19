@@ -8,8 +8,10 @@ use App\Models\Image\ProductImage\ProductImage;
 use App\Models\Modifier\Modifier;
 use App\Models\ModifierGroup\ModifierGroup;
 use App\Models\Order\Order;
+use App\Models\Order\OrderPricing;
 use App\Models\Product\Product;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
@@ -66,7 +68,7 @@ class OrderPricingTest extends TestCase
 
     public static function shippingPrices(): array
     {
-        return [[4999.99, '500 RSD', '5.499,99 RSD'], [5000, 'Besplatna', '5.000 RSD']];
+        return [[5999.99, '500 RSD', '6.499,99 RSD'], [6000, 'Besplatna', '6.000 RSD']];
     }
 
     #[DataProvider('shippingPrices')]
@@ -108,6 +110,38 @@ class OrderPricingTest extends TestCase
             });
         }
         $this->assertFileExists(public_path('images/mail/logo.jpg'));
+    }
+
+    public function test_old_orders_keep_the_delivery_they_were_made_with(): void
+    {
+        $product = $this->product(5400);
+        $this->order($product, 1)->assertCreated();
+        $order = Order::sole();
+        $this->assertSame(500, $order->shipping_price);
+        $order->update(['price' => 9000]);
+        $this->assertSame(500, OrderPricing::shippingPrice($order->fresh()));
+
+        // Orders from before the column was added were free from 5000.
+        $path = ['--path' => ['database/migrations/2026_12_19_100000_add_shipping_price_to_orders_table.php']];
+        $this->artisan('migrate:rollback', $path)->assertExitCode(0);
+        $cheap = DB::table('orders')->insertGetId(['user_id' => $order->user_id, 'shipping_id' => $order->shipping_id,
+            'order_date' => now(), 'order_status_id' => Order::PENDING, 'price' => 4999]);
+        $free = DB::table('orders')->insertGetId(['user_id' => $order->user_id, 'shipping_id' => $order->shipping_id,
+            'order_date' => now(), 'order_status_id' => Order::PENDING, 'price' => 5000]);
+        $this->artisan('migrate', $path)->assertExitCode(0);
+        $this->assertSame(500, OrderPricing::shippingPrice(Order::find($cheap)));
+        $this->assertSame(0, OrderPricing::shippingPrice(Order::find($free)));
+    }
+
+    public function test_confirmation_greets_with_a_comma_and_ends_the_sentence(): void
+    {
+        $this->order($this->product(100), 1)->assertCreated();
+        Mail::assertSent(OrderConfirmation::class, function ($mail) {
+            $mail->assertSeeInHtml('Zdravo, Test Customer,</p>', false);
+            $mail->assertSeeInHtml('je potvrđena.</p>', false);
+
+            return true;
+        });
     }
 
     public function test_mails_work_without_a_product_image(): void

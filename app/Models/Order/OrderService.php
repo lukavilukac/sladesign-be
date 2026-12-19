@@ -79,6 +79,7 @@ class OrderService
                         'user_id' => $user->id, 'order_date' => now(),
                         'order_status_id' => $data['order_status_id'] ?? Order::PENDING,
                         'price' => $data['price'], 'shipping_id' => $shipping->id,
+                        'shipping_price' => OrderPricing::currentShippingPrice($shipping->country, $data['price']),
                     ] + array_filter(['note' => $data['note'] ?? null]));
                     $attempt->update(['order_id' => $order->id]);
                     $completed[] = $phase;
