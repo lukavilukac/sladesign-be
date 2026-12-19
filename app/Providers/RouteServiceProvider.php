@@ -25,7 +25,12 @@ class RouteServiceProvider extends ServiceProvider
     public function boot(): void
     {
         RateLimiter::for('api', function (Request $request) {
-            return Limit::perMinute(60)->by($request->user()?->id ?: $request->ip());
+            $visitor = $request->user()?->id ?: $request->ip();
+
+            // The server of the webshop reads the catalog for all visitors from one address, so reading has its own, higher limit.
+            return $request->isMethodSafe()
+                ? Limit::perMinute(600)->by('read:'.$visitor)
+                : Limit::perMinute(60)->by($visitor);
         });
 
         $this->routes(function () {

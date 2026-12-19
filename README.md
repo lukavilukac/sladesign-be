@@ -137,6 +137,13 @@ This public endpoint intentionally returns customer contact/address data using o
 an email lookup; it does not verify ownership of that email. It sends no mail and
 does not change the customer, shipping, or order audit history.
 
+## API request limits
+
+Each address can send 60 requests a minute to the API, and 600 more that only
+read the catalog. The server of the webshop reads the catalog for all visitors
+from one address, so a low reading limit would break the product pages when the
+shop is busy. The limits are in `RouteServiceProvider`.
+
 ## Order audit history
 
 Spatie Activitylog 5.1.3 records order history in `activity_log`. Admins can open

@@ -48,6 +48,16 @@ class CatalogApiTest extends TestCase
         $this->product->modifier_groups()->attach($group->id);
     }
 
+    public function test_reading_the_catalog_does_not_use_up_the_limit_for_orders(): void
+    {
+        foreach (range(1, 61) as $visit) {
+            $this->getJson('/api/categories')->assertOk()->assertHeader('X-RateLimit-Limit', 600);
+        }
+
+        $this->postJson('/api/orders/create')->assertUnprocessable()
+            ->assertHeader('X-RateLimit-Limit', 60)->assertHeader('X-RateLimit-Remaining', 59);
+    }
+
     // Laravel keeps the controller (and its locale-specific service) for the whole test, so each test uses one locale.
     public static function locales(): array
     {
