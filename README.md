@@ -216,6 +216,13 @@ storefront (`CartContext.jsx`, `countries.jsx`).
 shipping record and no delivery price, and is marked in the admin and in both emails. An address saved with an
 earlier delivery is kept for the customer lookup.
 
+## Tracking number
+
+The admin enters the Post Express number on the order page. Saving it emails the customer the number, a link to the
+tracking page of the Serbian post office and how to use it, and moves a pending order or one in progress to "Sent".
+Saving a corrected or the same number emails it again; removing it sends nothing. If the email fails, the number stays
+saved and the page says so. The tracking page ignores a number in the link, so the customer has to enter it.
+
 ## Order note
 
 `note` in `orders/create` is optional, at most 1000 characters. It is saved on the order and shown

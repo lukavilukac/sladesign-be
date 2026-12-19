@@ -16,13 +16,14 @@ class TrackOrderChange
         $order = Order::findOrFail($request->route('orderId'));
         $request->attributes->set('order_audit_request_id', (string) Str::uuid());
         $audit = app(OrderAudit::class);
-        $audit->record('change_requested', $order, ['payload' => $audit->payload($request->only('order_status_id'))]);
+        $phase = $request->has('tracking_number') ? 'tracking_update' : 'status_update';
+        $audit->record('change_requested', $order, ['payload' => $audit->payload($request->only('order_status_id', 'tracking_number'))]);
         try {
             $response = $next($request);
             $validationRedirect = in_array('errors', session()->get('_flash.new', []), true);
             if ($response->getStatusCode() >= 400 || $validationRedirect) {
                 if ($exception = $request->attributes->get('order_reported_exception')) {
-                    $audit->failure('change_failed', $exception, 'status_update', $order);
+                    $audit->failure('change_failed', $exception, $phase, $order);
                 } else {
                     $audit->record('change_failed', $order, [
                         'http_status' => $response->getStatusCode(),
@@ -34,7 +35,7 @@ class TrackOrderChange
 
             return $response;
         } catch (Throwable $exception) {
-            $audit->failure('change_failed', $exception, 'status_update', $order);
+            $audit->failure('change_failed', $exception, $phase, $order);
             throw $exception;
         }
     }

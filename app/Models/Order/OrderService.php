@@ -3,6 +3,7 @@
 namespace App\Models\Order;
 
 use App\Mail\OrderConfirmation;
+use App\Mail\OrderShipped;
 use App\Mail\OrderToAdmin;
 use App\Models\Shipping\Shipping;
 use App\Models\User;
@@ -139,9 +140,10 @@ class OrderService
         }
     }
 
-    private function sendOrderMail(Order $order, Mailable $mail, ?string $recipient, string $kind): void
+    private function sendOrderMail(Order $order, Mailable $mail, ?string $recipient, string $kind): bool
     {
         $audit = app(OrderAudit::class);
+        $sent = false;
         try {
             $audit->record('mail_sending', $order, ['recipient_type' => $kind], system: true);
             try {
@@ -149,6 +151,7 @@ class OrderService
                     throw new \RuntimeException('Order notification recipient is not configured.');
                 }
                 Mail::to($recipient)->send($mail);
+                $sent = true;
             } catch (Throwable $exception) {
                 $audit->attempt?->update(['status' => 'created_with_mail_errors']);
                 $audit->failure('mail_failed', $exception, $kind.'_mail', $order);
@@ -157,13 +160,15 @@ class OrderService
                     'phase' => $kind.'_mail', 'exception' => $exception,
                 ]);
 
-                return;
+                return false;
             }
             $audit->record('mail_sent', $order, ['recipient_type' => $kind], system: true);
         } catch (Throwable $exception) {
             // Even an audit failure after commit must not turn a saved order into an HTTP 500.
             report($exception);
         }
+
+        return $sent;
     }
 
     /**
@@ -217,6 +222,27 @@ class OrderService
 
             return $order;
         });
+    }
+
+    /**
+     * Saves the number and, unless it was removed, emails it to the customer.
+     *
+     * @return bool whether the email was sent
+     */
+    public function updateTrackingNumber($id, ?string $trackingNumber): bool
+    {
+        $order = DB::transaction(function () use ($id, $trackingNumber) {
+            $order = Order::lockForUpdate()->findOrFail($id);
+            $order->tracking_number = $trackingNumber;
+            if ($trackingNumber && in_array($order->order_status_id, [Order::PENDING, Order::IN_PROGRESS])) {
+                $order->order_status_id = Order::SENT;
+            }
+            $order->save();
+
+            return $order;
+        });
+
+        return $trackingNumber && $this->sendOrderMail($order, new OrderShipped($order, $order->user), $order->user->email, 'customer');
     }
 
     public function deleteOrder($id)

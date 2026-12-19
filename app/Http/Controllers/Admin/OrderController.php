@@ -8,6 +8,7 @@ use App\Models\Order\OrderService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Redirect;
+use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 
 class OrderController
@@ -73,5 +74,32 @@ class OrderController
         $redirectUrl = data_get($data, 'redirectRoute', 'admin.orders.index');
 
         return to_route($redirectUrl);
+    }
+
+    public function updateTrackingNumber(Request $request, $orderId)
+    {
+        if (is_string($number = $request->input('tracking_number'))) {
+            // Receipts and websites show the number with spaces or dashes.
+            $request->merge(['tracking_number' => strtoupper(preg_replace('/[^A-Za-z0-9]/', '', $number)) ?: $number]);
+        }
+        $number = $request->validate([
+            'tracking_number' => [
+                'present', 'nullable', Rule::prohibitedIf(Order::findOrFail($orderId)->isPickup()),
+                'regex:/^[A-Z]{2}\d{9}RS$/',
+            ],
+        ], [
+            'tracking_number.regex' => 'Enter the 13 characters from the receipt, for example PE123456789RS.',
+            'tracking_number.prohibited' => 'This order is picked up in the shop.',
+        ])['tracking_number'];
+
+        $emailed = $this->orderService->updateTrackingNumber($orderId, $number);
+
+        if ($number && ! $emailed) {
+            session()->flash('error', 'The number is saved, but the email was not sent. Try again.');
+        } else {
+            session()->flash('message', $number ? 'Tracking number emailed to the customer!' : 'Tracking number removed!');
+        }
+
+        return to_route('admin.orders.show', $orderId);
     }
 }

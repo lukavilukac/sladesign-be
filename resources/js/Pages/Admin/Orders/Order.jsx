@@ -2,12 +2,12 @@ import OrderHistory from '@/Components/OrderHistory.jsx';
 import AdminLayout from "@/Layouts/AdminLayout.jsx";
 import StatusBadge from "@/Components/Core/StatusBadge.jsx";
 import StatusDropdown from "@/Components/Core/StatusDropdown.jsx";
-import React, {useState} from "react";
+import TrackingNumber from "@/Components/TrackingNumber.jsx";
+import React from "react";
 import { isPickup, orderAddress } from "@/orderAddress.js";
 
 const Order = ({order, shippingPrice, attempts = []}) => {
     const contact = order.shipping ?? order.user;
-    const [orderStatus, setOrderStatus] = useState(order.order_status_id);
 
     return <AdminLayout>
 
@@ -66,10 +66,14 @@ const Order = ({order, shippingPrice, attempts = []}) => {
                         <dt className="text-sm font-medium text-gray-900">Status</dt>
                         <dd className="mt-1 text-sm leading-6 text-gray-700 sm:col-span-2 sm:mt-0">
                             <StatusDropdown orderId={order.id}>
-                                <StatusBadge status={orderStatus} />
+                                <StatusBadge status={order.order_status_id} />
                             </StatusDropdown>
                         </dd>
                     </div>
+                    {!isPickup(order) && <div className="px-4 py-6 sm:grid sm:grid-cols-3 sm:gap-4 sm:px-6">
+                        <dt className="text-sm font-medium text-gray-900"><label htmlFor="tracking_number">Tracking Number</label></dt>
+                        <dd className="mt-1 text-sm leading-6 text-gray-700 sm:col-span-2 sm:mt-0"><TrackingNumber order={order}/></dd>
+                    </div>}
                     <div className="px-4 py-6 sm:grid sm:grid-cols-3 sm:gap-4 sm:px-6">
                         <dt className="text-sm font-medium leading-6 text-gray-900">Order Lines</dt>
                         <dd className="mt-1 text-sm leading-6 text-gray-700 sm:col-span-2 sm:mt-0">

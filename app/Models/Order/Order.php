@@ -22,7 +22,7 @@ class Order extends Model
 
     protected $attributes = ['delivery_method' => self::DELIVERY];
 
-    protected $fillable = ['order_date', 'shipping_id', 'user_id', 'price', 'order_status_id', 'note', 'shipping_price', 'delivery_method'];
+    protected $fillable = ['order_date', 'shipping_id', 'user_id', 'price', 'order_status_id', 'note', 'shipping_price', 'delivery_method', 'tracking_number'];
 
     public function isPickup(): bool
     {

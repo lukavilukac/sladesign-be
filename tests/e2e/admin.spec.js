@@ -214,6 +214,49 @@ test('a pickup order is clearly marked in the admin', async ({ page, request }) 
     await expect(page.getByText('Lično preuzimanje', { exact: true })).toBeVisible();
     await expect(page.getByText('381607654321').first()).toBeVisible();
     await expect(page.getByText('0 rsd', { exact: true })).toBeVisible();
+    await expect(page.getByLabel('Tracking Number')).toHaveCount(0); // Nothing is sent
+});
+
+test('a tracking number is checked, emailed to the customer and can be removed', async ({ page, request }) => {
+    const product = await (await request.get('/api/products/find-by-slug/masna')).json();
+    const response = await request.post('/api/orders/create', { data: {
+        email_address: 'posiljka@example.invalid', first_name: 'Prati', last_name: 'Posiljku', city: 'Beograd', postal_code: '11000',
+        country_name: 'Serbia', country_code: '381', phone_number: '601112222', address: 'Ulica 2', apartment: '', price: 1,
+        order_lines: [{ product_id: product.id, quantity: 1, price: 1, modifier_ids: [product.modifier_groups[0].modifiers[0].id] }]
+    } });
+    expect(response.status()).toBe(201);
+
+    await openAdmin(page, '/admin/table-orders');
+    await page.getByRole('row', { name: /Prati Posiljku/ }).getByRole('link', { name: /View/ }).click();
+    const number = page.getByLabel('Tracking Number');
+    const saveNumber = page.getByRole('button', { name: 'Save and email customer' });
+    const history = page.getByLabel('Order history');
+    const emails = history.getByText('Email accepted by mailer');
+    await expect(page.getByRole('button', { name: 'Pending' })).toBeVisible();
+    await expect(emails).toHaveCount(2); // Order confirmation and the mail to the shop
+    await expect(saveNumber).toBeDisabled();
+
+    await number.fill('PE12345');
+    await saveNumber.click();
+    await expect(page.getByRole('alert')).toContainText('Enter the 13 characters');
+    await expect(number).toHaveValue('PE12345');
+    await expect(page.getByRole('button', { name: 'Pending' })).toBeVisible();
+
+    await number.fill('pe 123456789 rs');
+    await number.press('Enter');
+    await expect(page.getByText('Tracking number emailed to the customer!')).toBeVisible();
+    await expect(number).toHaveValue('PE123456789RS');
+    await expect(page.getByRole('alert')).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Sent' })).toBeVisible();
+    await expect(emails).toHaveCount(3);
+
+    await page.getByRole('button', { name: 'Email again' }).click();
+    await expect(emails).toHaveCount(4);
+    await number.fill('');
+    await page.getByRole('button', { name: 'Remove number' }).click();
+    await expect(page.getByText('Tracking number removed!')).toBeVisible();
+    await expect(saveNumber).toBeDisabled();
+    await expect(emails).toHaveCount(4);
 });
 
 test('an image in use and a file that is not an image are rejected', async ({ page }) => {
