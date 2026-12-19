@@ -1,5 +1,8 @@
 @php use App\Models\Order\OrderPricing; @endphp
 {{-- Shared by the customer and the shop mail. Mail clients need absolute image addresses. --}}
+@if($order->note)
+    <p><strong>Napomena:</strong><br>{!! nl2br(e($order->note)) !!}</p>
+@endif
 <table style="width: 100%; border-collapse: collapse; margin-top: 20px;">
     <thead>
     <tr>

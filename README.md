@@ -210,6 +210,11 @@ kept in the attempt payload. Each order line must contain exactly one modifier f
 of its product. The shipping price and free-shipping threshold in the confirmation email must match the
 storefront (`CartContext.jsx`, `countries.jsx`).
 
+## Order note
+
+`note` in `orders/create` is optional, at most 1000 characters. It is saved on the order and shown
+in the admin, the order history, and both order emails.
+
 ## Admin browser tests
 
 The Playwright tests in `tests/e2e` run against an isolated stack with a temporary SQLite database,

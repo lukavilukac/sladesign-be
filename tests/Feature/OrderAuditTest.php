@@ -113,6 +113,39 @@ class OrderAuditTest extends TestCase
             ->assertJsonPath('shipping.postal_code', '00456');
     }
 
+    public function test_note_is_saved_audited_escaped_and_shown_in_both_mails(): void
+    {
+        $payload = $this->payload();
+        $payload['note'] = "Zvonite <b>dvaput</b>\nHvala";
+        $this->postJson('/api/orders/create', $payload)->assertCreated();
+        $order = Order::sole();
+        $this->assertSame($payload['note'], $order->note);
+        $this->assertSame($payload['note'], OrderAttempt::sole()->validated_payload['note']);
+        foreach ([OrderToAdmin::class, OrderConfirmation::class] as $mailable) {
+            Mail::assertSent($mailable, function ($mail) {
+                $mail->assertSeeInHtml("Zvonite &lt;b&gt;dvaput&lt;/b&gt;<br />\nHvala", false);
+
+                return true;
+            });
+        }
+        $this->actingAs(User::factory()->create(['is_admin' => 1]))->get('/admin/orders/'.$order->id)->assertOk()
+            ->assertInertia(fn (Assert $page) => $page->where('order.note', $payload['note']));
+    }
+
+    public function test_order_without_a_note_has_none_and_a_wrong_note_is_rejected(): void
+    {
+        foreach ([[], ['note' => null], ['note' => '  ']] as $note) {
+            $this->postJson('/api/orders/create', $this->payload() + $note)->assertCreated();
+            $this->assertNull(Order::latest('id')->firstOrFail()->note);
+        }
+        Mail::assertSent(OrderToAdmin::class, fn ($mail) => ! str_contains($mail->render(), 'Napomena'));
+        foreach ([str_repeat('a', 1001), ['a']] as $note) {
+            $this->postJson('/api/orders/create', ['note' => $note] + $this->payload())
+                ->assertUnprocessable()->assertJsonValidationErrors('note');
+        }
+        $this->assertDatabaseCount('orders', 3);
+    }
+
     public function test_omitted_and_null_postal_codes_use_the_same_shipping_and_lookup_returns_null(): void
     {
         $payload = $this->payload();

@@ -33,6 +33,7 @@ class CreateOrderRequest extends FormRequest
             'phone_number' => 'required',
             'address' => 'required|string|min:2|max:255',
             'apartment' => 'present|nullable|string|max:255',
+            'note' => 'nullable|string|max:1000',
             'price' => 'required|numeric',
             'order_lines' => 'required|array',
             'order_lines.*.price' => 'required|numeric',

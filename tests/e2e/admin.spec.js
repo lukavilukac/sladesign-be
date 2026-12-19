@@ -166,7 +166,7 @@ test('a storefront order is priced by the server and managed by the admin', asyn
     const product = await (await request.get('/api/products/find-by-slug/masna')).json();
     const response = await request.post('/api/orders/create', { data: {
         email_address: 'kupac@example.invalid', first_name: 'Test', last_name: 'Kupac', city: 'Beograd', postal_code: '11000',
-        country_name: 'Serbia', country_code: '381', phone_number: '601234567', address: 'Ulica 1', apartment: '', price: 1,
+        country_name: 'Serbia', country_code: '381', phone_number: '601234567', address: 'Ulica 1', apartment: '', price: 1, note: 'Zvonite dvaput',
         order_lines: [{ product_id: product.id, quantity: 2, price: 1, modifier_ids: [product.modifier_groups[0].modifiers[0].id] }]
     } });
     expect(response.status()).toBe(201);
@@ -177,6 +177,7 @@ test('a storefront order is priced by the server and managed by the admin', asyn
     await card.getByRole('button', { name: 'Details' }).click();
     await expect(page.getByRole('dialog')).toContainText('kupac@example.invalid');
     await expect(page.getByRole('dialog')).toContainText('Boja: Crvena');
+    await expect(page.getByRole('dialog')).toContainText('Zvonite dvaput');
 
     await page.goto('/admin/table-orders');
     const row = page.getByRole('row', { name: /Test Kupac/ });
@@ -188,6 +189,7 @@ test('a storefront order is priced by the server and managed by the admin', asyn
     await expect(page.getByText(/^5100(\.00)? rsd$/).first()).toBeVisible();
     await expect(page.getByText('381601234567').first()).toBeVisible();
     await expect(page.getByText('11000', { exact: true })).toBeVisible();
+    await expect(page.getByText('Zvonite dvaput', { exact: true })).toBeVisible();
     await expect(page.getByText(/^2 × Masna/)).toBeVisible();
     await expect(page.getByText('0 rsd', { exact: true })).toBeVisible();
     await expect(page.getByLabel('Order history').getByText('Order updated')).toBeVisible();

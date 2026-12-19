@@ -48,6 +48,10 @@ const Order = ({order, shippingPrice, attempts = []}) => {
                         <dd className="mt-1 text-sm leading-6 text-gray-700 sm:col-span-2 sm:mt-0">{contact.postal_code || '-'}</dd>
                     </div>
                     <div className="px-4 py-6 sm:grid sm:grid-cols-3 sm:gap-4 sm:px-6">
+                        <dt className="text-sm font-medium text-gray-900">Note</dt>
+                        <dd className="mt-1 whitespace-pre-line break-words text-sm leading-6 text-gray-700 sm:col-span-2 sm:mt-0">{order.note || '-'}</dd>
+                    </div>
+                    <div className="px-4 py-6 sm:grid sm:grid-cols-3 sm:gap-4 sm:px-6">
                         <dt className="text-sm font-medium text-gray-900">Price</dt>
                         <dd className="mt-1 text-sm leading-6 text-gray-700 sm:col-span-2 sm:mt-0">{order.price} rsd</dd>
                     </div>
