@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Mail\OrderConfirmation;
+use App\Mail\OrderToAdmin;
 use App\Models\Image\ProductImage\ProductImage;
 use App\Models\Modifier\Modifier;
 use App\Models\ModifierGroup\ModifierGroup;
@@ -65,20 +66,59 @@ class OrderPricingTest extends TestCase
 
     public static function shippingPrices(): array
     {
-        return [[4999.99, 500, 5499.99], [5000, 0, 5000]];
+        return [[4999.99, '500 RSD', '5.499,99 RSD'], [5000, 'Besplatna', '5.000 RSD']];
     }
 
     #[DataProvider('shippingPrices')]
-    public function test_confirmation_mail_uses_the_free_shipping_threshold(float $price, int $shipping, float $total): void
+    public function test_both_mails_use_the_free_shipping_threshold(float $price, string $shipping, string $total): void
     {
         $this->order($this->product($price), 1)->assertCreated();
 
-        Mail::assertSent(OrderConfirmation::class, function (OrderConfirmation $mail) use ($shipping, $total) {
-            $mail->assertSeeInHtml('<strong>'.$shipping.' RSD</strong>', false);
-            $mail->assertSeeInHtml('<strong>'.$total.' RSD</strong>', false);
+        foreach ([OrderConfirmation::class, OrderToAdmin::class] as $mailable) {
+            Mail::assertSent($mailable, function ($mail) use ($shipping, $total) {
+                $mail->assertSeeInHtml('<strong>'.$shipping.'</strong>', false);
+                $mail->assertSeeInHtml('<strong>'.$total.'</strong>', false);
 
-            return true;
-        });
+                return true;
+            });
+        }
+    }
+
+    public function test_both_mails_show_images_modifiers_line_totals_and_local_time(): void
+    {
+        $this->travelTo('2026-12-19 07:04:51');
+        $product = $this->product(1450);
+        $product->product_image->update(['thumbnail_path' => '/storage/product/thumbnails/test.jpg']);
+        $modifier = $this->modifier($product, 100);
+        $modifier->update(['description' => '9x9']);
+        $this->order($product, 2, [$modifier->id])->assertCreated();
+
+        foreach ([OrderConfirmation::class, OrderToAdmin::class] as $mailable) {
+            Mail::assertSent($mailable, function ($mail) {
+                $html = $mail->render();
+                preg_match_all('/<img src="([^"]*)"/', $html, $images);
+                $this->assertSame([url('/images/mail/logo.jpg'), url('/storage/product/thumbnails/test.jpg')], $images[1]);
+                $this->assertStringStartsWith('http', $images[1][1]);
+                $mail->assertSeeInHtml('Size: Large (9x9)');
+                $mail->assertSeeInHtml('3.100 RSD');
+                $mail->assertSeeInHtml('2 × 1.550 RSD');
+                $mail->assertSeeInHtml('19. 12. 2026. 08:04:51');
+
+                return true;
+            });
+        }
+        $this->assertFileExists(public_path('images/mail/logo.jpg'));
+    }
+
+    public function test_mails_work_without_a_product_image(): void
+    {
+        $product = $this->product(100);
+        $product->update(['product_image_id' => null]);
+        $this->order($product, 1)->assertCreated();
+
+        foreach ([OrderConfirmation::class, OrderToAdmin::class] as $mailable) {
+            Mail::assertSent($mailable, fn ($mail) => substr_count($mail->render(), '<img') === 1);
+        }
     }
 
     public function test_quantity_must_be_positive(): void

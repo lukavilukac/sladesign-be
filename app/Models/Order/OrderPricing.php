@@ -47,6 +47,16 @@ class OrderPricing
         return $isSerbia && $order->price >= self::FREE_SHIPPING_FROM ? 0 : self::SHIPPING_PRICE;
     }
 
+    /**
+     * The same notation as on the storefront: 1.500 RSD.
+     */
+    public static function format(float|int|string $price): string
+    {
+        $price = round((float) $price, 2);
+
+        return number_format($price, floor($price) === $price ? 0 : 2, ',', '.').' RSD';
+    }
+
     private function toCents(mixed $price): int
     {
         return (int) round((float) $price * 100);
