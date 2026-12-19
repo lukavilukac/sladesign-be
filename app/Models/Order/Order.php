@@ -15,7 +15,19 @@ class Order extends Model
     const DONE = 4;
     const FAILED = 5;
 
-    protected $fillable = ['order_date', 'shipping_id', 'user_id', 'price', 'order_status_id', 'note', 'shipping_price'];
+    const DELIVERY = 'delivery';
+    const PICKUP = 'pickup'; // In the shop, free. Such an order has no shipping record.
+
+    const PICKUP_ADDRESS = 'Jovana Cvijića 39, Novi Sad'; // Keep in sync with the storefront (siteContent.ts)
+
+    protected $attributes = ['delivery_method' => self::DELIVERY];
+
+    protected $fillable = ['order_date', 'shipping_id', 'user_id', 'price', 'order_status_id', 'note', 'shipping_price', 'delivery_method'];
+
+    public function isPickup(): bool
+    {
+        return $this->delivery_method === self::PICKUP;
+    }
 
     public function shipping()
     {

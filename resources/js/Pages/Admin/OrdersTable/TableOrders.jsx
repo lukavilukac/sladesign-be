@@ -4,6 +4,7 @@ import React, {useEffect, useState} from 'react';
 import StatusBadge from "@/Components/Core/StatusBadge.jsx";
 import StatusDropdown from "@/Components/Core/StatusDropdown.jsx";
 import {usePage} from "@inertiajs/react";
+import { orderAddress } from "@/orderAddress.js";
 
 const TableOrders = () => {
 
@@ -11,12 +12,6 @@ const TableOrders = () => {
 
     const { props } = usePage();
     const { flash } = props;
-
-    const address = (order) => {
-        const shipTo = order.shipping ? order.shipping : order.user;
-
-        return shipTo.country + ', ' + shipTo.city + ', ' + shipTo.address;
-    }
 
     useEffect(() => {
         // Function to fetch data from the API
@@ -90,7 +85,7 @@ const TableOrders = () => {
                                                 {/*<img className="h-11 w-11 rounded-full" src={modifier.image} alt="" />*/}
                                             </div>
                                             <div className="ml-4">
-                                                <div className="font-medium text-gray-900">{address(order)}</div>
+                                                <div className="font-medium text-gray-900">{orderAddress(order)}</div>
                                             </div>
                                         </div>
                                     </td>

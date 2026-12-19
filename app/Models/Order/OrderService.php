@@ -63,23 +63,30 @@ class OrderService
                 $order = DB::transaction(function () use ($data, $attempt, $audit, &$phase, &$completed) {
                     $phase = 'customer';
                     $phoneNumber = $data['country_code'].$data['phone_number'];
-                    $user = $this->upsertUser($data['email_address'], $data['first_name'], $data['last_name'],
-                        $data['country_name'], $data['city'], $data['address'], $phoneNumber, $data['apartment']);
+                    $pickup = ($data['delivery_method'] ?? null) === Order::PICKUP;
+                    $user = $pickup
+                        ? $this->upsertPickupUser($data['email_address'], $data['first_name'], $data['last_name'], $data['country_name'], $phoneNumber)
+                        : $this->upsertUser($data['email_address'], $data['first_name'], $data['last_name'],
+                            $data['country_name'], $data['city'], $data['address'], $phoneNumber, $data['apartment']);
                     $completed[] = $phase;
                     $audit->record('customer_prepared', properties: ['customer_id' => $user->id]);
 
-                    $phase = 'shipping';
-                    $shipping = $this->upsertShipping($data['country_name'], $data['city'], $data['address'], $phoneNumber, $data['apartment'], $data['postal_code'] ?? null);
-                    $completed[] = $phase;
-                    $audit->record('shipping_prepared', properties: ['shipping' => $shipping->getAttributes()]);
+                    $shipping = null;
+                    if (! $pickup) {
+                        $phase = 'shipping';
+                        $shipping = $this->upsertShipping($data['country_name'], $data['city'], $data['address'], $phoneNumber, $data['apartment'], $data['postal_code'] ?? null);
+                        $completed[] = $phase;
+                        $audit->record('shipping_prepared', properties: ['shipping' => $shipping->getAttributes()]);
+                    }
 
                     $phase = 'order';
                     $data = app(OrderPricing::class)->apply($data);
                     $order = Order::create([
                         'user_id' => $user->id, 'order_date' => now(),
                         'order_status_id' => $data['order_status_id'] ?? Order::PENDING,
-                        'price' => $data['price'], 'shipping_id' => $shipping->id,
-                        'shipping_price' => OrderPricing::currentShippingPrice($shipping->country, $data['price']),
+                        'price' => $data['price'], 'shipping_id' => $shipping?->id,
+                        'delivery_method' => $pickup ? Order::PICKUP : Order::DELIVERY,
+                        'shipping_price' => $pickup ? 0 : OrderPricing::currentShippingPrice($shipping->country, $data['price']),
                     ] + array_filter(['note' => $data['note'] ?? null]));
                     $attempt->update(['order_id' => $order->id]);
                     $completed[] = $phase;
@@ -177,6 +184,17 @@ class OrderService
                 'apartment' => (string) $apartment,
             ]
         );
+    }
+
+    /**
+     * The address is not asked for, so the one from an earlier delivery stays as it was.
+     */
+    private function upsertPickupUser(string $email, string $firstName, string $lastName, string $country, string $phoneNumber): User
+    {
+        $user = User::query()->firstOrNew(['email' => $email], ['country' => $country, 'city' => '', 'address' => '', 'apartment' => '']);
+        $user->fill(['first_name' => $firstName, 'last_name' => $lastName, 'phone_number' => $phoneNumber])->save();
+
+        return $user;
     }
 
     public function upsertShipping(string $country, string $city, string $address, string $phoneNumber, ?string $apartment, ?string $postalCode = null): Model

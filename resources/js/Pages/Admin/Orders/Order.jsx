@@ -3,12 +3,7 @@ import AdminLayout from "@/Layouts/AdminLayout.jsx";
 import StatusBadge from "@/Components/Core/StatusBadge.jsx";
 import StatusDropdown from "@/Components/Core/StatusDropdown.jsx";
 import React, {useState} from "react";
-
-const address = (order) => {
-    const shipTo = order.shipping ? order.shipping : order.user;
-
-    return shipTo.country + ', ' + shipTo.city + ', ' + shipTo.address;
-}
+import { isPickup, orderAddress } from "@/orderAddress.js";
 
 const Order = ({order, shippingPrice, attempts = []}) => {
     const contact = order.shipping ?? order.user;
@@ -33,7 +28,7 @@ const Order = ({order, shippingPrice, attempts = []}) => {
                     </div>
                     <div className="px-4 py-6 sm:grid sm:grid-cols-3 sm:gap-4 sm:px-6">
                         <dt className="text-sm font-medium text-gray-900">Shipping Address</dt>
-                        <dd className="mt-1 text-sm leading-6 text-gray-700 sm:col-span-2 sm:mt-0">{address(order)}</dd>
+                        <dd className="mt-1 text-sm leading-6 text-gray-700 sm:col-span-2 sm:mt-0">{orderAddress(order)}</dd>
                     </div>
                     <div className="px-4 py-6 sm:grid sm:grid-cols-3 sm:gap-4 sm:px-6">
                         <dt className="text-sm font-medium text-gray-900">Phone</dt>
@@ -41,7 +36,7 @@ const Order = ({order, shippingPrice, attempts = []}) => {
                     </div>
                     <div className="px-4 py-6 sm:grid sm:grid-cols-3 sm:gap-4 sm:px-6">
                         <dt className="text-sm font-medium text-gray-900">Apartment</dt>
-                        <dd className="mt-1 text-sm leading-6 text-gray-700 sm:col-span-2 sm:mt-0">{contact.apartment || '-'}</dd>
+                        <dd className="mt-1 text-sm leading-6 text-gray-700 sm:col-span-2 sm:mt-0">{(!isPickup(order) && contact.apartment) || '-'}</dd>
                     </div>
                     <div className="px-4 py-6 sm:grid sm:grid-cols-3 sm:gap-4 sm:px-6">
                         <dt className="text-sm font-medium text-gray-900">Postal Code</dt>

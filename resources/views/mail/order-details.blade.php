@@ -38,8 +38,8 @@
     @endforeach
 
     <tr>
-        <td colspan="2" style="border: 1px solid #ddd; padding: 10px; text-align: right;"><strong>Dostava:</strong></td>
-        <td style="border: 1px solid #ddd; padding: 10px;"><strong>{{ $shippingPrice > 0 ? OrderPricing::format($shippingPrice) : 'Besplatna' }}</strong></td>
+        <td colspan="2" style="border: 1px solid #ddd; padding: 10px; text-align: right;"><strong>{{ $order->isPickup() ? 'Lično preuzimanje' : 'Dostava' }}:</strong></td>
+        <td style="border: 1px solid #ddd; padding: 10px;"><strong>{{ $shippingPrice > 0 ? OrderPricing::format($shippingPrice) : ($order->isPickup() ? 'Besplatno' : 'Besplatna') }}</strong></td>
     </tr>
     <tr>
         <td colspan="2" style="border: 1px solid #ddd; padding: 10px; text-align: right;"><strong>Broj porudžbine:</strong></td>

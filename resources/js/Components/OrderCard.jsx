@@ -2,6 +2,7 @@ import { CalendarDaysIcon, CreditCardIcon, UserCircleIcon, CurrencyDollarIcon, M
 import MainModal from "@/Components/Modals/MainModal.jsx";
 import {useState} from "react";
 import OrderModalContent from "@/Components/Modals/Contents/OrderModalContent.jsx";
+import { orderAddress } from "@/orderAddress.js";
 
 export default function OrderCard({order, toggleOpenModal}) {
 
@@ -11,16 +12,10 @@ export default function OrderCard({order, toggleOpenModal}) {
         setOpenModal(true);
     }
 
-    const address = () => {
-        const shipTo = order.shipping ? order.shipping : order.user;
-
-        return shipTo.country + ', ' + shipTo.city + ', ' + shipTo.address;
-    }
-
     return (
             <>
                 <MainModal open={openModal} setOpen={setOpenModal}>
-                    <OrderModalContent order={order} address={address()} setOpenModal={setOpenModal}/>
+                    <OrderModalContent order={order} address={orderAddress(order)} setOpenModal={setOpenModal}/>
                 </MainModal>
                 <div className="overflow-hidden rounded-xl border border-gray-200 shadow-sm bg-white">
 
@@ -60,7 +55,7 @@ export default function OrderCard({order, toggleOpenModal}) {
                         <div className="flex justify-between gap-x-1 py-2">
                             <dt className="text-xs text-gray-500"><MapPinIcon className={'h5 w-5'}/></dt>
                             <dd className="flex items-start gap-x-2">
-                                <div className="text-xs font-medium text-gray-900">{address()}</div>
+                                <div className="text-xs font-medium text-gray-900">{orderAddress(order)}</div>
                             </dd>
                         </div>
                     </dl>

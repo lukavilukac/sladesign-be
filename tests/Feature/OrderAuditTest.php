@@ -10,6 +10,7 @@ use App\Models\Modifier\Modifier;
 use App\Models\ModifierGroup\ModifierGroup;
 use App\Models\Order\Order;
 use App\Models\Order\OrderAttempt;
+use App\Models\Order\OrderPricing;
 use App\Models\Order\OrderService;
 use App\Models\OrderLine\OrderLine;
 use App\Models\Product\Product;
@@ -111,6 +112,67 @@ class OrderAuditTest extends TestCase
         $this->assertSame('00456', $second->shipping->postal_code);
         $this->postJson('/api/customers/lookup', ['email' => $payload['email_address']])->assertOk()
             ->assertJsonPath('shipping.postal_code', '00456');
+    }
+
+    public function test_pickup_order_is_free_needs_no_address_and_is_marked_in_both_mails(): void
+    {
+        $payload = ['delivery_method' => 'pickup', 'phone_number' => '691112222'] + $this->payload();
+        unset($payload['address'], $payload['city'], $payload['apartment'], $payload['postal_code']);
+        $this->postJson('/api/orders/create', $payload)->assertCreated();
+
+        $order = Order::sole();
+        $this->assertTrue($order->isPickup());
+        $this->assertNull($order->shipping_id);
+        $this->assertSame(0, $order->shipping_price);
+        $this->assertSame(0, OrderPricing::shippingPrice($order));
+        $this->assertSame($payload['country_code'].'691112222', $order->user->phone_number);
+        $this->assertSame('pickup', OrderAttempt::sole()->validated_payload['delivery_method']);
+        Mail::assertSent(OrderConfirmation::class, function ($mail) {
+            $mail->assertSeeInHtml('Jovana Cvijića 39, Novi Sad, radnim danom po dogovoru.');
+            $mail->assertSeeInHtml('Porudžbinu čuvamo 7 dana');
+            $mail->assertSeeInHtml('<strong>Besplatno</strong>', false);
+            $mail->assertDontSeeInHtml('Dostava');
+
+            return true;
+        });
+        Mail::assertSent(OrderToAdmin::class, function ($mail) use ($payload) {
+            $mail->assertHasSubject('Nova porudzbina: lično preuzimanje');
+            $mail->assertSeeInHtml('LIČNO PREUZIMANJE, paket se ne šalje.');
+            $mail->assertSeeInHtml('Tel: '.$payload['country_code'].'691112222');
+            $mail->assertDontSeeInHtml('Adresa:');
+
+            return true;
+        });
+        $this->actingAs(User::factory()->create(['is_admin' => 1]))->get('/admin/orders/'.$order->id)->assertOk()
+            ->assertInertia(fn (Assert $page) => $page->where('order.delivery_method', 'pickup')->where('shippingPrice', 0));
+        $this->postJson('/api/customers/lookup', ['email' => $payload['email_address']])->assertOk()
+            ->assertJsonPath('exists', true)->assertJsonPath('shipping', null);
+    }
+
+    public function test_pickup_keeps_the_address_from_an_earlier_delivery(): void
+    {
+        $this->postJson('/api/orders/create', $this->payload())->assertCreated();
+        $address = Order::sole()->shipping->address;
+        $this->postJson('/api/orders/create', ['delivery_method' => 'pickup', 'address' => null, 'city' => null, 'apartment' => null]
+            + $this->payload())->assertCreated();
+
+        $pickup = Order::latest('id')->firstOrFail();
+        $this->assertNull($pickup->shipping_id);
+        $this->assertSame($address, $pickup->user->address);
+        $this->postJson('/api/customers/lookup', ['email' => $pickup->user->email])->assertOk()
+            ->assertJsonPath('shipping.address', $address);
+    }
+
+    public function test_delivery_is_the_default_and_still_needs_an_address(): void
+    {
+        $this->postJson('/api/orders/create', $this->payload())->assertCreated();
+        $this->assertSame('delivery', Order::sole()->delivery_method);
+        foreach ([[], ['delivery_method' => 'delivery']] as $method) {
+            $this->postJson('/api/orders/create', ['address' => null, 'city' => ''] + $method + $this->payload())
+                ->assertUnprocessable()->assertJsonValidationErrors(['address', 'city']);
+        }
+        $this->postJson('/api/orders/create', ['delivery_method' => 'drone'] + $this->payload())
+            ->assertUnprocessable()->assertJsonValidationErrors('delivery_method');
     }
 
     public function test_note_is_saved_audited_escaped_and_shown_in_both_mails(): void

@@ -196,6 +196,26 @@ test('a storefront order is priced by the server and managed by the admin', asyn
     await expect(page.getByLabel('Order history').getByText('Order updated')).toBeVisible();
 });
 
+test('a pickup order is clearly marked in the admin', async ({ page, request }) => {
+    const product = await (await request.get('/api/products/find-by-slug/masna')).json();
+    const response = await request.post('/api/orders/create', { data: {
+        email_address: 'preuzimanje@example.invalid', first_name: 'Licno', last_name: 'Preuzima', delivery_method: 'pickup',
+        country_name: 'Serbia', country_code: '381', phone_number: '607654321', price: 1,
+        order_lines: [{ product_id: product.id, quantity: 1, price: 1, modifier_ids: [product.modifier_groups[0].modifiers[0].id] }]
+    } });
+    expect(response.status()).toBe(201);
+
+    await openAdmin(page, '/admin/orders');
+    await expect(page.locator('li').filter({ hasText: 'Licno Preuzima' })).toContainText('Lično preuzimanje');
+    await page.goto('/admin/table-orders');
+    const row = page.getByRole('row', { name: /Licno Preuzima/ });
+    await expect(row).toContainText('Lično preuzimanje');
+    await row.getByRole('link', { name: /View/ }).click();
+    await expect(page.getByText('Lično preuzimanje', { exact: true })).toBeVisible();
+    await expect(page.getByText('381607654321').first()).toBeVisible();
+    await expect(page.getByText('0 rsd', { exact: true })).toBeVisible();
+});
+
 test('an image in use and a file that is not an image are rejected', async ({ page }) => {
     await openAdmin(page, '/admin/product/images');
     await page.locator('main input[type="file"]').setInputFiles({ name: 'a.txt', mimeType: 'text/plain', buffer: Buffer.from('text') });

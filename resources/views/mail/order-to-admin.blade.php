@@ -18,11 +18,17 @@
 
 <p>Zdravo, dobila si narudžbinu od: {{$user->first_name}} {{$user->last_name}}</p>
 <p>email: {{$user->email}}</p>
+@if($order->isPickup())
+<p><strong>LIČNO PREUZIMANJE, paket se ne šalje.</strong></p>
+<p>Tel: {{$user->phone_number}}</p>
+<p>Javi se kupcu da dogovorite vreme. Plaća gotovinom pri preuzimanju ili prenosom na račun pre dolaska.</p>
+@else
 <p>Tel: {{$order->shipping->phone_number}}</p>
 <p>Drzava: {{$order->shipping->country}}</p>
 <p>Grad: {{$order->shipping->city}}</p>
 <p>Adresa: {{$order->shipping->address}}</p>
 <p>Stan/sprat: {{$order->shipping->apartment}}</p>
+@endif
 
 <p>Detalji:</p>
 <p><a href="{{ route('admin.orders.show', ['id' => $order->id]) }}">Pogledaj porudžbinu #{{ $order->id }}</a></p>

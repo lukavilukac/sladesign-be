@@ -210,6 +210,12 @@ kept in the attempt payload. Each order line must contain exactly one modifier f
 of its product. The shipping price is saved with the order. It and the free-shipping threshold must match the
 storefront (`CartContext.jsx`, `countries.jsx`).
 
+## Pickup in the shop
+
+`delivery_method` in `orders/create` is `delivery` (default) or `pickup`. A pickup order needs no address, has no
+shipping record and no delivery price, and is marked in the admin and in both emails. An address saved with an
+earlier delivery is kept for the customer lookup.
+
 ## Order note
 
 `note` in `orders/create` is optional, at most 1000 characters. It is saved on the order and shown

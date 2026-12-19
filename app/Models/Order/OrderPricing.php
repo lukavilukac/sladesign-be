@@ -52,6 +52,10 @@ class OrderPricing
      */
     public static function shippingPrice(Order $order): int
     {
+        if ($order->isPickup()) {
+            return 0;
+        }
+
         return $order->shipping_price ?? self::currentShippingPrice($order->shipping?->country, $order->price);
     }
 

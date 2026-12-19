@@ -2,10 +2,12 @@
 
 namespace App\Http\Controllers\Api\Requests;
 
+use App\Models\Order\Order;
 use App\Models\Product\Product;
 use App\Services\OrderAudit;
 use Illuminate\Contracts\Validation\Validator;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 
 class CreateOrderRequest extends FormRequest
 {
@@ -26,13 +28,14 @@ class CreateOrderRequest extends FormRequest
             'email_address' => 'required|email|min:5|max:50',
             'first_name' => 'required|string|min:2|max:255',
             'last_name' => 'required|string|min:2|max:255',
-            'city' => 'required|string|min:2|max:255',
+            'delivery_method' => ['nullable', Rule::in([Order::DELIVERY, Order::PICKUP])],
+            'city' => 'required_unless:delivery_method,pickup|nullable|string|min:2|max:255',
             'postal_code' => 'nullable|string|max:255',
             'country_name' => 'required|string',
             'country_code' => 'required|string',
             'phone_number' => 'required',
-            'address' => 'required|string|min:2|max:255',
-            'apartment' => 'present|nullable|string|max:255',
+            'address' => 'required_unless:delivery_method,pickup|nullable|string|min:2|max:255',
+            'apartment' => 'present_unless:delivery_method,pickup|nullable|string|max:255',
             'note' => 'nullable|string|max:1000',
             'price' => 'required|numeric',
             'order_lines' => 'required|array',

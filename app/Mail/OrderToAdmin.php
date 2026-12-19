@@ -35,7 +35,7 @@ class OrderToAdmin extends Mailable
     public function envelope(): Envelope
     {
         return new Envelope(
-            subject: 'Nova porudzbina:',
+            subject: $this->order->isPickup() ? 'Nova porudzbina: lično preuzimanje' : 'Nova porudzbina:',
         );
     }
 
