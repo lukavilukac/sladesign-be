@@ -7,6 +7,7 @@ use App\Models\Order\OrderPricing;
 use App\Models\Order\OrderService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Redirect;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
@@ -98,6 +99,31 @@ class OrderController
             session()->flash('error', 'The number is saved, but the email was not sent. Try again.');
         } else {
             session()->flash('message', $number ? 'Tracking number emailed to the customer!' : 'Tracking number removed!');
+        }
+
+        return to_route('admin.orders.show', $orderId);
+    }
+
+    public function updatePickupReady(Request $request, $orderId)
+    {
+        $order = Order::findOrFail($orderId);
+        $saved = $order->pickup_ready_at ? Carbon::parse($order->pickup_ready_at)->format('Y-m-d\TH:i') : null;
+        $rules = ['bail', 'present', 'nullable', Rule::prohibitedIf(! $order->isPickup()), 'date_format:Y-m-d\TH:i'];
+        if ($request->input('pickup_ready_at') !== $saved) { // The saved time can be emailed again later
+            $rules[] = 'after_or_equal:'.now('Europe/Belgrade')->toDateString();
+        }
+        $readyAt = $request->validate(['pickup_ready_at' => $rules], [
+            'pickup_ready_at.date_format' => 'Enter the date and the time.',
+            'pickup_ready_at.after_or_equal' => 'This date has passed.',
+            'pickup_ready_at.prohibited' => 'This order is delivered, not picked up.',
+        ])['pickup_ready_at'];
+
+        $emailed = $this->orderService->updatePickupReady($orderId, $readyAt ? str_replace('T', ' ', $readyAt).':00' : null);
+
+        if ($readyAt && ! $emailed) {
+            session()->flash('error', 'The time is saved, but the email was not sent. Try again.');
+        } else {
+            session()->flash('message', $readyAt ? 'Pickup time emailed to the customer!' : 'Pickup time removed!');
         }
 
         return to_route('admin.orders.show', $orderId);

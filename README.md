@@ -230,6 +230,13 @@ tracking page of the Serbian post office and how to use it, and moves a pending 
 Saving a corrected or the same number emails it again; removing it sends nothing. If the email fails, the number stays
 saved and the page says so. The tracking page ignores a number in the link, so the customer has to enter it.
 
+## Pickup time
+
+For a pickup order the admin enters from when it can be picked up. Saving it emails the customer the date, the time,
+the address and the amount to pay. The time is local time in Serbia and is stored exactly as entered. The status does
+not change. Saving another or the same time emails it again; removing it sends nothing. If the email fails, the time
+stays saved and the page says so.
+
 ## Order note
 
 `note` in `orders/create` is optional, at most 1000 characters. It is saved on the order and shown

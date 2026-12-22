@@ -3,6 +3,7 @@
 namespace App\Models\Order;
 
 use App\Mail\OrderConfirmation;
+use App\Mail\OrderReadyForPickup;
 use App\Mail\OrderShipped;
 use App\Mail\OrderToAdmin;
 use App\Models\Shipping\Shipping;
@@ -243,6 +244,18 @@ class OrderService
         });
 
         return $trackingNumber && $this->sendOrderMail($order, new OrderShipped($order, $order->user), $order->user->email, 'customer');
+    }
+
+    /**
+     * Saves from when the order can be picked up and, unless it was removed, emails it to the customer.
+     *
+     * @return bool whether the email was sent
+     */
+    public function updatePickupReady($id, ?string $readyAt): bool
+    {
+        $order = $this->updateOrder($id, ['pickup_ready_at' => $readyAt]);
+
+        return $readyAt && $this->sendOrderMail($order, new OrderReadyForPickup($order, $order->user), $order->user->email, 'customer');
     }
 
     public function deleteOrder($id)

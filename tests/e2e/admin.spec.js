@@ -215,6 +215,31 @@ test('a pickup order is clearly marked in the admin', async ({ page, request }) 
     await expect(page.getByText('381607654321').first()).toBeVisible();
     await expect(page.getByText('0 rsd', { exact: true })).toBeVisible();
     await expect(page.getByLabel('Tracking Number')).toHaveCount(0); // Nothing is sent
+
+    const time = page.getByLabel('Ready for Pickup From');
+    const saveTime = page.getByRole('button', { name: 'Save and email customer' });
+    const emails = page.getByLabel('Order history').getByText('Email accepted by mailer');
+    await expect(emails).toHaveCount(2); // Order confirmation and the mail to the shop
+    await expect(saveTime).toBeDisabled();
+
+    await time.fill('2020-01-01T10:00');
+    await saveTime.click();
+    await expect(page.getByRole('alert')).toContainText('This date has passed.');
+    await expect(time).toHaveValue('2020-01-01T10:00');
+
+    await time.fill('2099-12-25T17:00');
+    await saveTime.click();
+    await expect(page.getByText('Pickup time emailed to the customer!')).toBeVisible();
+    await expect(time).toHaveValue('2099-12-25T17:00');
+    await expect(page.getByRole('alert')).toHaveCount(0);
+    await expect(emails).toHaveCount(3);
+
+    await page.getByRole('button', { name: 'Email again' }).click();
+    await expect(emails).toHaveCount(4);
+    await time.fill('');
+    await page.getByRole('button', { name: 'Remove time' }).click();
+    await expect(page.getByText('Pickup time removed!')).toBeVisible();
+    await expect(emails).toHaveCount(4);
 });
 
 test('a tracking number is checked, emailed to the customer and can be removed', async ({ page, request }) => {
@@ -232,6 +257,7 @@ test('a tracking number is checked, emailed to the customer and can be removed',
     const saveNumber = page.getByRole('button', { name: 'Save and email customer' });
     const history = page.getByLabel('Order history');
     const emails = history.getByText('Email accepted by mailer');
+    await expect(page.getByLabel('Ready for Pickup From')).toHaveCount(0); // This order is delivered
     await expect(page.getByRole('button', { name: 'Pending' })).toBeVisible();
     await expect(emails).toHaveCount(2); // Order confirmation and the mail to the shop
     await expect(saveNumber).toBeDisabled();

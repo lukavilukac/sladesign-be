@@ -73,6 +73,7 @@ Route::middleware(['web', 'auth', 'admin'])->prefix('admin')->name('admin.')->gr
         Route::get('{id}', [\App\Http\Controllers\Admin\OrderController::class, 'show'])->name('show');
         Route::patch('update-status/{orderId}', [\App\Http\Controllers\Admin\OrderController::class, 'updateStatus'])->name('update-order-status')->middleware(\App\Http\Middleware\TrackOrderChange::class);
         Route::patch('{orderId}/tracking-number', [\App\Http\Controllers\Admin\OrderController::class, 'updateTrackingNumber'])->name('update-tracking-number')->middleware(\App\Http\Middleware\TrackOrderChange::class);
+        Route::patch('{orderId}/pickup-ready', [\App\Http\Controllers\Admin\OrderController::class, 'updatePickupReady'])->name('update-pickup-ready')->middleware(\App\Http\Middleware\TrackOrderChange::class);
     });
     Route::get('table-orders', [\App\Http\Controllers\Admin\OrderController::class, 'tableOrders'])->name('tableOrders');
 });

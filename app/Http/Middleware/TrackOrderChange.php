@@ -16,8 +16,12 @@ class TrackOrderChange
         $order = Order::findOrFail($request->route('orderId'));
         $request->attributes->set('order_audit_request_id', (string) Str::uuid());
         $audit = app(OrderAudit::class);
-        $phase = $request->has('tracking_number') ? 'tracking_update' : 'status_update';
-        $audit->record('change_requested', $order, ['payload' => $audit->payload($request->only('order_status_id', 'tracking_number'))]);
+        $phase = match (true) {
+            $request->has('tracking_number') => 'tracking_update',
+            $request->has('pickup_ready_at') => 'pickup_update',
+            default => 'status_update',
+        };
+        $audit->record('change_requested', $order, ['payload' => $audit->payload($request->only('order_status_id', 'tracking_number', 'pickup_ready_at'))]);
         try {
             $response = $next($request);
             $validationRedirect = in_array('errors', session()->get('_flash.new', []), true);
