@@ -131,4 +131,10 @@ class OrderPickupReadyTest extends TestCase
         $this->assertNull($order->fresh()->pickup_ready_at);
         Mail::assertNothingSent();
     }
+
+    public function test_saving_from_the_order_list_returns_to_the_list(): void
+    {
+        $this->from('/admin/orders');
+        $this->saveTime($this->order(), '2026-12-25T17:00')->assertSessionHasNoErrors()->assertRedirect('/admin/orders');
+    }
 }

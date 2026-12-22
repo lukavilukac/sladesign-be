@@ -155,4 +155,10 @@ class OrderTrackingTest extends TestCase
         $this->assertNull($order->fresh()->tracking_number);
         Mail::assertNothingSent();
     }
+
+    public function test_saving_from_the_order_list_returns_to_the_list(): void
+    {
+        $this->from('/admin/orders');
+        $this->saveNumber($this->order(), 'PE123456789RS')->assertSessionHasNoErrors()->assertRedirect('/admin/orders');
+    }
 }

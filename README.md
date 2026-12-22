@@ -225,14 +225,14 @@ earlier delivery is kept for the customer lookup.
 
 ## Tracking number
 
-The admin enters the Post Express number on the order page. Saving it emails the customer the number, a link to the
+The admin enters the Post Express number on the order page or in the order's modal on the list. Saving it emails the customer the number, a link to the
 tracking page of the Serbian post office and how to use it, and moves a pending order or one in progress to "Sent".
 Saving a corrected or the same number emails it again; removing it sends nothing. If the email fails, the number stays
 saved and the page says so. The tracking page ignores a number in the link, so the customer has to enter it.
 
 ## Pickup time
 
-For a pickup order the admin enters from when it can be picked up. Saving it emails the customer the date, the time,
+For a pickup order the admin enters, in the same two places, from when it can be picked up. Saving it emails the customer the date, the time,
 the address and the amount to pay. The time is local time in Serbia and is stored exactly as entered. The status does
 not change. Saving another or the same time emails it again; removing it sends nothing. If the email fails, the time
 stays saved and the page says so.

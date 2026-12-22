@@ -1,11 +1,10 @@
-import { useForm, usePage } from '@inertiajs/react';
+import { useForm } from '@inertiajs/react';
 import InputError from '@/Components/InputError.jsx';
 import PrimaryButton from '@/Components/PrimaryButton.jsx';
 import TextInput from '@/Components/TextInput.jsx';
 
 // Saving a number also emails it to the customer, so the button always says what will happen.
 export default function TrackingNumber({order}) {
-    const {flash} = usePage().props;
     const saved = order.tracking_number ?? '';
     const {data, setData, patch, processing, errors} = useForm({tracking_number: saved});
     const entered = data.tracking_number.trim();
@@ -34,6 +33,6 @@ export default function TrackingNumber({order}) {
             <PrimaryButton disabled={processing || (!saved && !entered)}>{processing ? 'Sending…' : action}</PrimaryButton>
         </div>
         <p id="tracking_number_help" className="mt-2 text-gray-500">From the Post Express receipt. The customer gets an email with the number and a tracking link.</p>
-        <InputError role="alert" className="mt-2" message={errors.tracking_number ?? flash.error}/>
+        <InputError role="alert" className="mt-2" message={errors.tracking_number}/>
     </form>;
 }

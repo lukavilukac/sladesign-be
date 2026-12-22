@@ -285,6 +285,47 @@ test('a tracking number is checked, emailed to the customer and can be removed',
     await expect(emails).toHaveCount(4);
 });
 
+test('the modal on the order list emails a tracking number or a pickup time', async ({ page, request }) => {
+    const product = await (await request.get('/api/products/find-by-slug/masna')).json();
+    const order = { country_name: 'Serbia', country_code: '381', phone_number: '603334444', price: 1,
+        order_lines: [{ product_id: product.id, quantity: 1, price: 1, modifier_ids: [product.modifier_groups[0].modifiers[0].id] }] };
+    for (const data of [
+        { ...order, email_address: 'modal1@example.invalid', first_name: 'Modal', last_name: 'Dostava', city: 'Beograd', postal_code: '11000', address: 'Ulica 3', apartment: '' },
+        { ...order, email_address: 'modal2@example.invalid', first_name: 'Modal', last_name: 'Preuzima', delivery_method: 'pickup' }
+    ]) expect((await request.post('/api/orders/create', { data })).status()).toBe(201);
+
+    await openAdmin(page, '/admin/orders');
+    const dialog = page.getByRole('dialog');
+    const open = name => page.locator('li').filter({ hasText: name }).getByRole('button', { name: 'Details' }).click();
+    const column = title => page.locator('div.bg-gray-100').filter({ has: page.getByRole('heading', { name: title, exact: true }) });
+
+    await open('Modal Dostava');
+    await expect(dialog.getByLabel('Ready for Pickup From')).toHaveCount(0);
+    await dialog.getByLabel('Tracking Number').fill('PE1');
+    await dialog.getByRole('button', { name: 'Save and email customer' }).click();
+    await expect(dialog.getByRole('alert')).toContainText('Enter the 13 characters');
+    await dialog.getByLabel('Tracking Number').fill('PE 123456789 RS');
+    await dialog.getByRole('button', { name: 'Save and email customer' }).click();
+    await expect(page.getByText('Tracking number emailed to the customer!')).toBeVisible();
+    await expect(page).toHaveURL(/\/admin\/orders$/);
+    await expect(dialog).toHaveCount(0);
+    await expect(column('Sent')).toContainText('Modal Dostava'); // The list is loaded again
+    await open('Modal Dostava');
+    await expect(dialog.getByLabel('Tracking Number')).toHaveValue('PE123456789RS');
+    await page.keyboard.press('Escape');
+    await expect(dialog).toHaveCount(0);
+
+    await open('Modal Preuzima');
+    await expect(dialog.getByLabel('Tracking Number')).toHaveCount(0);
+    await dialog.getByLabel('Ready for Pickup From').fill('2099-12-25T17:00');
+    await dialog.getByRole('button', { name: 'Save and email customer' }).click();
+    await expect(page.getByText('Pickup time emailed to the customer!')).toBeVisible();
+    await expect(page).toHaveURL(/\/admin\/orders$/);
+    await open('Modal Preuzima');
+    await expect(dialog.getByLabel('Ready for Pickup From')).toHaveValue('2099-12-25T17:00');
+    await expect(dialog.getByRole('button', { name: 'Email again' })).toBeVisible();
+});
+
 test('an image in use and a file that is not an image are rejected', async ({ page }) => {
     await openAdmin(page, '/admin/product/images');
     await page.locator('main input[type="file"]').setInputFiles({ name: 'a.txt', mimeType: 'text/plain', buffer: Buffer.from('text') });

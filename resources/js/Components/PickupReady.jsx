@@ -1,11 +1,10 @@
-import { useForm, usePage } from '@inertiajs/react';
+import { useForm } from '@inertiajs/react';
 import InputError from '@/Components/InputError.jsx';
 import PrimaryButton from '@/Components/PrimaryButton.jsx';
 import TextInput from '@/Components/TextInput.jsx';
 
 // Saving a time also emails it to the customer, so the button always says what will happen.
 export default function PickupReady({order}) {
-    const {flash} = usePage().props;
     const saved = order.pickup_ready_at?.slice(0, 16).replace(' ', 'T') ?? '';
     const {data, setData, patch, processing, errors} = useForm({pickup_ready_at: saved});
     const entered = data.pickup_ready_at;
@@ -33,6 +32,6 @@ export default function PickupReady({order}) {
             <PrimaryButton disabled={processing || (!saved && !entered)}>{processing ? 'Sending…' : action}</PrimaryButton>
         </div>
         <p id="pickup_ready_at_help" className="mt-2 text-gray-500">The customer gets an email with the date and time from which the order can be picked up.</p>
-        <InputError role="alert" className="mt-2" message={errors.pickup_ready_at ?? flash.error}/>
+        <InputError role="alert" className="mt-2" message={errors.pickup_ready_at}/>
     </form>;
 }

@@ -101,7 +101,8 @@ class OrderController
             session()->flash('message', $number ? 'Tracking number emailed to the customer!' : 'Tracking number removed!');
         }
 
-        return to_route('admin.orders.show', $orderId);
+        // The order page, or the order list with its modal
+        return redirect()->back(fallback: route('admin.orders.show', $orderId));
     }
 
     public function updatePickupReady(Request $request, $orderId)
@@ -126,6 +127,7 @@ class OrderController
             session()->flash('message', $readyAt ? 'Pickup time emailed to the customer!' : 'Pickup time removed!');
         }
 
-        return to_route('admin.orders.show', $orderId);
+        // The order page, or the order list with its modal
+        return redirect()->back(fallback: route('admin.orders.show', $orderId));
     }
 }

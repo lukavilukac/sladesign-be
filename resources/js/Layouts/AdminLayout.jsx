@@ -269,6 +269,7 @@ const AdminLayout = ({children})=> {
                 <main className="py-10 lg:pl-72">
                     <div className="px-4 sm:px-6 lg:px-8">
                         {info && (<Success message={info}/>)}
+                        {flash.error && <p role="alert" className="sticky top-4 z-30 mb-4 rounded-md border border-red-300 bg-red-50 px-4 py-3 text-sm font-medium text-red-800">{flash.error}</p>}
                         {children}
                     </div>
                 </main>
