@@ -33,6 +33,20 @@ class RouteServiceProvider extends ServiceProvider
                 : Limit::perMinute(60)->by($visitor);
         });
 
+        // Every order sends two emails, so without a limit a stranger could flood the shop and any inbox.
+        RateLimiter::for('orders', function (Request $request) {
+            $email = $request->input('email_address');
+            $limits = [
+                Limit::perMinute(5)->by('minute:'.$request->ip()),
+                Limit::perHour(20)->by('hour:'.$request->ip()),
+            ];
+            if (is_string($email)) {
+                $limits[] = Limit::perHour(5)->by('email:'.mb_strtolower(trim($email)));
+            }
+
+            return $limits;
+        });
+
         $this->routes(function () {
             Route::middleware('api')
                 ->prefix('api')

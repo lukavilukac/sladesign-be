@@ -125,6 +125,15 @@ read the catalog. The server of the webshop reads the catalog for all visitors
 from one address, so a low reading limit would break the product pages when the
 shop is busy. The limits are in `RouteServiceProvider`.
 
+Orders have their own limits: 5 a minute and 20 an hour from one address, and 5 an
+hour for one email. Failed attempts count too. A blocked order returns 429 and is not
+recorded in **Order Attempts**. The limits need the visitor's real address: if the API
+moves behind a proxy (such as Cloudflare), set `TrustProxies` first, or all customers
+share one limit.
+
+An order is rejected with 422 when the field `subject` is filled in (the shop hides it,
+so only bots do that), when a line has more than 50 pieces, or when it has over 100 lines.
+
 ## Order audit history
 
 Spatie Activitylog 5.1.3 records order history in `activity_log`. Admins can open

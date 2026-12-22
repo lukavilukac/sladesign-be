@@ -11,6 +11,11 @@ use Illuminate\Validation\Rule;
 
 class CreateOrderRequest extends FormRequest
 {
+    // Far above a normal order. The shop itself stops at 8 in the cart, but adding the product again can exceed that.
+    private const MAX_QUANTITY = 50;
+
+    private const MAX_LINES = 100;
+
     protected function failedValidation(Validator $validator)
     {
         $audit = app(OrderAudit::class);
@@ -24,6 +29,7 @@ class CreateOrderRequest extends FormRequest
     public function rules(): array
     {
         return [
+            'subject' => 'prohibited', // Hidden in the shop's form, so only a bot fills it in
             'checkout_id' => 'nullable|uuid',
             'email_address' => 'required|email|min:5|max:50',
             'first_name' => 'required|string|min:2|max:255',
@@ -38,10 +44,10 @@ class CreateOrderRequest extends FormRequest
             'apartment' => 'present_unless:delivery_method,pickup|nullable|string|max:255',
             'note' => 'nullable|string|max:1000',
             'price' => 'required|numeric',
-            'order_lines' => 'required|array',
+            'order_lines' => 'required|array|max:'.self::MAX_LINES,
             'order_lines.*.price' => 'required|numeric',
             'order_lines.*.product_id' => ['required', 'integer', Rule::exists('products', 'id')->withoutTrashed()],
-            'order_lines.*.quantity' => 'required|integer|min:1',
+            'order_lines.*.quantity' => 'required|integer|min:1|max:'.self::MAX_QUANTITY,
             'order_lines.*.modifier_ids' => ['nullable', 'array', 'exists:modifiers,id'],
         ];
     }

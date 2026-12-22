@@ -55,7 +55,7 @@ class CatalogApiTest extends TestCase
         }
 
         $this->postJson('/api/orders/create')->assertUnprocessable()
-            ->assertHeader('X-RateLimit-Limit', 60)->assertHeader('X-RateLimit-Remaining', 59);
+            ->assertHeader('X-RateLimit-Limit', 5)->assertHeader('X-RateLimit-Remaining', 4);
     }
 
     // Laravel keeps the controller (and its locale-specific service) for the whole test, so each test uses one locale.
