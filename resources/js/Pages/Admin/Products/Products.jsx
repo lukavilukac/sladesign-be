@@ -1,4 +1,5 @@
 import AdminLayout from "@/Layouts/AdminLayout.jsx";
+import { router } from "@inertiajs/react";
 import axios from "axios";
 import React, {useEffect, useState} from 'react';
 
@@ -21,6 +22,12 @@ const Products = () => {
         // Call the fetchData function on page load
         fetchProducts();
     }, []);
+
+    const remove = (product) => {
+        if (window.confirm(`Delete "${product.name}"? It leaves the shop at once. You can restore it under Deleted Products.`)) {
+            router.delete(route('admin.products.delete', product.id), {preserveScroll: true, preserveState: false}); // Loads the list again
+        }
+    };
 
     return <AdminLayout>
 
@@ -85,6 +92,9 @@ const Products = () => {
                                         <a href={route('admin.products.show', product.id)} className="text-indigo-600 hover:text-indigo-900">
                                             Edit<span className="sr-only">, {product.name}</span>
                                         </a>
+                                        <button type="button" onClick={() => remove(product)} className="ml-6 text-red-600 hover:text-red-900">
+                                            Delete<span className="sr-only">, {product.name}</span>
+                                        </button>
                                     </td>
                                 </tr>
                             ))}

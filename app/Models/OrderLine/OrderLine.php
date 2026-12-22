@@ -13,7 +13,7 @@ class OrderLine extends Model
 
     public function product()
     {
-        return $this->belongsTo(Product::class);
+        return $this->belongsTo(Product::class)->withTrashed(); // Old orders still show a deleted product
     }
 
     public function order()

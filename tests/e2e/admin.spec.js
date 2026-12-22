@@ -337,6 +337,34 @@ test('an image in use and a file that is not an image are rejected', async ({ pa
     await expect(page.getByText('product keep', { exact: true })).toBeVisible();
 });
 
+test('a product is deleted, stays in old orders and is restored', async ({ page, request }) => {
+    await openAdmin(page, '/admin/products');
+    const row = page.getByRole('row', { name: /Masna/ });
+    page.once('dialog', dialog => dialog.dismiss());
+    await row.getByRole('button', { name: 'Delete' }).click();
+    await expect(row).toBeVisible();
+    page.once('dialog', dialog => dialog.accept());
+    await row.getByRole('button', { name: 'Delete' }).click();
+    await expect(page.getByText('Product MASNA deleted!')).toBeVisible();
+    await expect(row).toHaveCount(0);
+    expect((await request.get('/api/products/find-by-slug/masna')).status()).toBe(404);
+    expect((await request.get('/api/products/find-by-slug/bow', { headers: { Locale: 'en' } })).status()).toBe(404);
+
+    await page.goto('/admin/orders');
+    await page.locator('li').filter({ hasText: 'Test Kupac' }).getByRole('button', { name: 'Details' }).click();
+    await expect(page.getByRole('dialog')).toContainText('2 × Masna');
+
+    await page.goto('/admin/products');
+    await page.getByRole('link', { name: 'Deleted Products' }).click();
+    await expect(page).toHaveURL(/\/admin\/deleted-products$/);
+    await row.getByRole('button', { name: 'Restore' }).click();
+    await expect(page.getByText('Product MASNA restored!')).toBeVisible();
+    await expect(page.getByText('There are no deleted products.')).toBeVisible();
+    expect((await request.get('/api/products/find-by-slug/masna')).status()).toBe(200);
+    await page.goto('/admin/products');
+    await expect(row).toBeVisible();
+});
+
 test('order attempts can be filtered', async ({ page }) => {
     await openAdmin(page, '/admin/order-attempts');
     await page.getByLabel('Attempt status').selectOption('created');

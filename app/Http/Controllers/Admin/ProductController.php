@@ -10,6 +10,9 @@ use Illuminate\Validation\Rule;
 
 class ProductController
 {
+    // The name stays reserved, so that a deleted product can always be restored.
+    const NAME_TAKEN = 'A product with this name already exists, maybe among the deleted products.';
+
     protected ProductService $productService;
 
     public function __construct(ProductService $productService)
@@ -52,7 +55,7 @@ class ProductController
             'category_ids.*' => 'nullable|exists:categories,id',
             'product_image_id' => 'required|exists:product_images,id',
             'product_image_ids.*' => 'nullable|exists:product_images,id'
-        ]);
+        ], ['name.unique' => self::NAME_TAKEN]);
 
         $product = $this->productService->createProduct($data);
 
@@ -92,7 +95,7 @@ class ProductController
             'category_ids.*' => 'nullable|exists:categories,id',
             'product_image_id' => 'required|exists:product_images,id',
             'product_image_ids.*' => 'nullable|exists:product_images,id'
-        ]);
+        ], ['name.unique' => self::NAME_TAKEN]);
 
         $product = $this->productService->updateProduct($id, $data);
 
@@ -101,8 +104,26 @@ class ProductController
         return to_route('admin.products.index');
     }
 
-    public function delete($id)//todo
+    public function delete($id)
     {
+        $product = $this->productService->deleteProduct($id);
 
+        session()->flash('message', 'Product ' . Str::upper($product->name) . ' deleted!');
+
+        return to_route('admin.products.index');
+    }
+
+    public function deleted()
+    {
+        return Inertia::render('Admin/Products/DeletedProducts', ['products' => $this->productService->getDeletedProducts()]);
+    }
+
+    public function restore($id)
+    {
+        $product = $this->productService->restoreProduct($id);
+
+        session()->flash('message', 'Product ' . Str::upper($product->name) . ' restored!');
+
+        return to_route('admin.products.deleted');
     }
 }

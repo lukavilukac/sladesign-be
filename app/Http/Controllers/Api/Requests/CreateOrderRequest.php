@@ -40,7 +40,7 @@ class CreateOrderRequest extends FormRequest
             'price' => 'required|numeric',
             'order_lines' => 'required|array',
             'order_lines.*.price' => 'required|numeric',
-            'order_lines.*.product_id' => 'required|integer|exists:products,id',
+            'order_lines.*.product_id' => ['required', 'integer', Rule::exists('products', 'id')->withoutTrashed()],
             'order_lines.*.quantity' => 'required|integer|min:1',
             'order_lines.*.modifier_ids' => ['nullable', 'array', 'exists:modifiers,id'],
         ];

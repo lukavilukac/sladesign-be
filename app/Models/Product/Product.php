@@ -6,9 +6,12 @@ use App\Models\Category\Category;
 use App\Models\Image\ProductImage\ProductImage;
 use App\Models\ModifierGroup\ModifierGroup;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\SoftDeletes;
 
 class Product extends Model
 {
+    use SoftDeletes;
+
     protected $fillable = ['name', 'slug', 'description', 'price', 'product_image_id'];
 
     public function categories()

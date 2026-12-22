@@ -39,6 +39,7 @@ class EnApiProductService implements IApiProductServiceInterface
         $productTranslation = ProductTranslation::with('product.modifier_groups.modifiers')
             ->where('slug', $slug)
             ->where('locale', 'en')
+            ->whereHas('product') // Not a deleted one
             ->first();
 
         if (! $productTranslation) {

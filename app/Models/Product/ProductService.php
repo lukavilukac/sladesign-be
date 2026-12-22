@@ -149,6 +149,22 @@ class ProductService
     public function deleteProduct($id)
     {
         $product = Product::findOrFail($id);
-        $product->delete();
+        // The shop shows the last changed products first, and neither deleting nor restoring is such a change.
+        Product::withoutTimestamps(fn () => $product->delete());
+
+        return $product;
+    }
+
+    public function restoreProduct($id)
+    {
+        $product = Product::onlyTrashed()->findOrFail($id);
+        Product::withoutTimestamps(fn () => $product->restore());
+
+        return $product;
+    }
+
+    public function getDeletedProducts()
+    {
+        return Product::onlyTrashed()->orderBy('deleted_at', 'desc')->with('product_image')->get();
     }
 }

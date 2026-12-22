@@ -8,6 +8,7 @@ use App\Models\Image\CategoryImage\ImageCategoryUploadService;
 use App\Models\Image\ProductImage\ImageProductUploadService;
 use App\Models\Image\ProductImage\ProductImage;
 use App\Models\Product\Product;
+use Illuminate\Database\Eloquent\SoftDeletingScope;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use Inertia\Inertia;
@@ -66,9 +67,10 @@ class ImageController
         // Product and category images have separate tables with overlapping ids.
         $image = $this->conf[$entity]['class']::findOrFail($id);
 
-        if ($this->conf[$entity]['owner']::where($entity . '_image_id', $image->id)->exists()) {
+        // A deleted product needs its image too, because it can be restored.
+        if ($this->conf[$entity]['owner']::withoutGlobalScope(SoftDeletingScope::class)->where($entity . '_image_id', $image->id)->exists()) {
             return to_route('admin.images.index', $entity)
-                ->withErrors(['image' => "This image is the main image of a $entity. Choose another main image first."]);
+                ->withErrors(['image' => "This image is the main image of a $entity, maybe a deleted one. Choose another main image first."]);
         }
 
         $image->delete();

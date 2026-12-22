@@ -36,7 +36,10 @@ Route::middleware(['web', 'auth', 'admin'])->prefix('admin')->name('admin.')->gr
         Route::get('{id}', [\App\Http\Controllers\Admin\ProductController::class, 'show'])->name('show');
         Route::post('create', [\App\Http\Controllers\Admin\ProductController::class, 'create'])->name('create');
         Route::put('{id}/update', [\App\Http\Controllers\Admin\ProductController::class, 'update'])->name('update');
+        Route::delete('{id}', [\App\Http\Controllers\Admin\ProductController::class, 'delete'])->name('delete');
+        Route::patch('{id}/restore', [\App\Http\Controllers\Admin\ProductController::class, 'restore'])->name('restore');
     });
+    Route::get('deleted-products', [\App\Http\Controllers\Admin\ProductController::class, 'deleted'])->name('products.deleted');
     //modifier groups
     Route::prefix('modifier-groups')->name('modifier-groups.')->group(function() {
         Route::get('new', [\App\Http\Controllers\Admin\ModifierGroupController::class, 'newModifierGroup'])->name('new');

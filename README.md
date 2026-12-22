@@ -237,6 +237,12 @@ the address and the amount to pay. The time is local time in Serbia and is store
 not change. Saving another or the same time emails it again; removing it sends nothing. If the email fails, the time
 stays saved and the page says so.
 
+## Deleting a product
+
+The admin deletes a product on the product list and restores it on "Deleted Products". Only `deleted_at` is set, so the
+categories, images and translation stay. A deleted product is not in the API and cannot be ordered, but old orders and
+their emails still show it. Its name and main image stay reserved for it.
+
 ## Order note
 
 `note` in `orders/create` is optional, at most 1000 characters. It is saved on the order and shown
