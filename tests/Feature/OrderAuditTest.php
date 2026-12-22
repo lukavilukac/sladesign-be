@@ -129,7 +129,7 @@ class OrderAuditTest extends TestCase
         $this->assertSame('pickup', OrderAttempt::sole()->validated_payload['delivery_method']);
         Mail::assertSent(OrderConfirmation::class, function ($mail) {
             $mail->assertSeeInHtml('Jovana Cvijića 39, Novi Sad, radnim danom po dogovoru.');
-            $mail->assertSeeInHtml('Porudžbinu čuvamo 7 dana');
+            $mail->assertDontSeeInHtml('Porudžbinu čuvamo 7 dana');
             $mail->assertSeeInHtml('<strong>Besplatno</strong>', false);
             $mail->assertDontSeeInHtml('Dostava');
 

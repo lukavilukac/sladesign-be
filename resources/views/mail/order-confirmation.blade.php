@@ -22,7 +22,7 @@
 
 @if($order->isPickup())
     <p><strong>Lično preuzimanje:</strong> {{ \App\Models\Order\Order::PICKUP_ADDRESS }}, radnim danom po dogovoru.</p>
-    <p>Javićemo vam se da dogovorimo vreme. Sačekajte naš poziv ili poruku pre dolaska. Plaćate gotovinom pri preuzimanju ili prenosom na račun pre dolaska. Porudžbinu čuvamo 7 dana od dana poručivanja.</p>
+    <p>Javićemo vam se da dogovorimo vreme. Sačekajte naš poziv ili poruku pre dolaska. Plaćate gotovinom pri preuzimanju ili prenosom na račun.</p>
 @endif
 
 @include('mail.order-details')

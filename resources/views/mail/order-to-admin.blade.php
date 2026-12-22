@@ -21,7 +21,7 @@
 @if($order->isPickup())
 <p><strong>LIČNO PREUZIMANJE, paket se ne šalje.</strong></p>
 <p>Tel: {{$user->phone_number}}</p>
-<p>Javi se kupcu da dogovorite vreme. Plaća gotovinom pri preuzimanju ili prenosom na račun pre dolaska.</p>
+<p>Javi se kupcu da dogovorite vreme. Plaća gotovinom pri preuzimanju ili prenosom na račun.</p>
 @else
 <p>Tel: {{$order->shipping->phone_number}}</p>
 <p>Drzava: {{$order->shipping->country}}</p>
