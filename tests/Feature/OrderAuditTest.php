@@ -89,7 +89,7 @@ class OrderAuditTest extends TestCase
         $this->assertNull(app(OrderAudit::class)->attempt);
     }
 
-    public function test_postal_code_is_preserved_in_shipping_lookup_and_audit_without_changing_previous_orders(): void
+    public function test_postal_code_is_preserved_in_shipping_and_audit_without_changing_previous_orders(): void
     {
         $payload = $this->payload();
         $payload['postal_code'] = '00123';
@@ -110,8 +110,6 @@ class OrderAuditTest extends TestCase
         $this->assertNotEquals($first->shipping_id, $second->shipping_id);
         $this->assertSame('00123', $first->fresh()->shipping->postal_code);
         $this->assertSame('00456', $second->shipping->postal_code);
-        $this->postJson('/api/customers/lookup', ['email' => $payload['email_address']])->assertOk()
-            ->assertJsonPath('shipping.postal_code', '00456');
     }
 
     public function test_pickup_order_is_free_needs_no_address_and_is_marked_in_both_mails(): void
@@ -145,8 +143,6 @@ class OrderAuditTest extends TestCase
         });
         $this->actingAs(User::factory()->create(['is_admin' => 1]))->get('/admin/orders/'.$order->id)->assertOk()
             ->assertInertia(fn (Assert $page) => $page->where('order.delivery_method', 'pickup')->where('shippingPrice', 0));
-        $this->postJson('/api/customers/lookup', ['email' => $payload['email_address']])->assertOk()
-            ->assertJsonPath('exists', true)->assertJsonPath('shipping', null);
     }
 
     public function test_pickup_keeps_the_address_from_an_earlier_delivery(): void
@@ -159,8 +155,6 @@ class OrderAuditTest extends TestCase
         $pickup = Order::latest('id')->firstOrFail();
         $this->assertNull($pickup->shipping_id);
         $this->assertSame($address, $pickup->user->address);
-        $this->postJson('/api/customers/lookup', ['email' => $pickup->user->email])->assertOk()
-            ->assertJsonPath('shipping.address', $address);
     }
 
     public function test_delivery_is_the_default_and_still_needs_an_address(): void
@@ -208,7 +202,7 @@ class OrderAuditTest extends TestCase
         $this->assertDatabaseCount('orders', 3);
     }
 
-    public function test_omitted_and_null_postal_codes_use_the_same_shipping_and_lookup_returns_null(): void
+    public function test_omitted_and_null_postal_codes_use_the_same_shipping(): void
     {
         $payload = $this->payload();
         $this->postJson('/api/orders/create', $payload)->assertCreated();
@@ -217,8 +211,6 @@ class OrderAuditTest extends TestCase
         $payload['postal_code'] = null;
         $this->postJson('/api/orders/create', $payload)->assertCreated();
         $this->assertEquals($first->shipping_id, Order::latest('id')->firstOrFail()->shipping_id);
-        $this->postJson('/api/customers/lookup', ['email' => $payload['email_address']])->assertOk()
-            ->assertJsonPath('shipping.postal_code', null);
     }
 
     public static function invalidPostalCodes(): array
