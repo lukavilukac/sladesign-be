@@ -1,10 +1,13 @@
 import AdminLayout from "@/Layouts/AdminLayout.jsx";
 import axios from "axios";
+import OrderInput from "@/Components/Core/OrderInput.jsx";
+import useManualOrder from "@/Hooks/useManualOrder.js";
 import React, {useEffect, useState} from 'react';
 
 const Categories = () => {
 
     const [categories, setCategories] = useState([]);
+    const order = useManualOrder(categories, 'order', 'admin.categories.order');
 
     useEffect(() => {
         // Function to fetch data from the API
@@ -24,15 +27,25 @@ const Categories = () => {
 
     return <AdminLayout>
 
-        <div className="px-4 sm:px-6 lg:px-8">
+        <form onSubmit={order.save} className="px-4 sm:px-6 lg:px-8">
             <div className="sm:flex sm:items-center">
                 <div className="sm:flex-auto">
                     <h1 className="text-base font-semibold leading-6 text-gray-900">Categories</h1>
                     <p className="mt-2 text-sm text-gray-700">
                         A list of all the categories including their info.
                     </p>
+                    <p className="mt-1 text-sm text-gray-700">
+                        Order in the shop: the lowest number first. Empty: the last updated first, after the numbered ones.
+                    </p>
                 </div>
-                <div className="mt-4 sm:ml-16 sm:mt-0 sm:flex-none">
+                <div className="mt-4 flex gap-x-3 sm:ml-16 sm:mt-0 sm:flex-none">
+                    <button
+                        type="submit"
+                        disabled={!order.changed || order.saving}
+                        className="rounded-md bg-white px-3 py-2 text-sm font-semibold text-gray-900 shadow-xs ring-1 ring-inset ring-gray-300 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50"
+                    >
+                        Save order
+                    </button>
                     <a
                         href={route('admin.categories.new')}
                         type="button"
@@ -49,6 +62,9 @@ const Categories = () => {
                             <thead>
                             <tr>
                                 <th scope="col" className="py-3.5 pl-4 pr-3 text-left text-sm font-semibold text-gray-900 sm:pl-0">
+                                    Order
+                                </th>
+                                <th scope="col" className="px-3 py-3.5 text-left text-sm font-semibold text-gray-900">
                                     Name
                                 </th>
                                 <th scope="col" className="px-3 py-3.5 text-left text-sm font-semibold text-gray-900">
@@ -63,6 +79,9 @@ const Categories = () => {
                             {categories.map((category) => (
                                 <tr key={category.id}>
                                     <td className="whitespace-nowrap py-5 pl-4 pr-3 text-sm sm:pl-0">
+                                        <OrderInput order={order} row={category} label={`Order, ${category.name}`} />
+                                    </td>
+                                    <td className="whitespace-nowrap px-3 py-5 text-sm">
                                         <div className="flex items-center">
                                             <div className="h-11 w-11 shrink-0">
                                                 {<img className="h-11 w-11 rounded-full" src={category.category_image.thumbnail_path} alt="" />}
@@ -87,7 +106,7 @@ const Categories = () => {
                     </div>
                 </div>
             </div>
-        </div>
+        </form>
     </AdminLayout>
 }
 

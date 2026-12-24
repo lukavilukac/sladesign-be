@@ -15,7 +15,7 @@ class ProductService
 
     public function getProductsForAdmin()
     {
-        return Product::orderBy('updated_at', 'desc')->with('product_image')->get();
+        return Product::inManualOrder()->with('product_image')->get();
     }
 
     public function getProductsForApi($limit)

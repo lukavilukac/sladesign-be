@@ -4,13 +4,16 @@ namespace App\Models\Product;
 
 use App\Models\Category\Category;
 use App\Models\Image\ProductImage\ProductImage;
+use App\Models\ManualOrder;
 use App\Models\ModifierGroup\ModifierGroup;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
 class Product extends Model
 {
-    use SoftDeletes;
+    use ManualOrder, SoftDeletes;
+
+    const ORDER_COLUMN = 'order_trending'; // Only for the trending products on the home page
 
     protected $fillable = ['name', 'slug', 'description', 'price', 'product_image_id'];
 

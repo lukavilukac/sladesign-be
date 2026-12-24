@@ -365,6 +365,47 @@ test('a product is deleted, stays in old orders and is restored', async ({ page,
     await expect(row).toBeVisible();
 });
 
+test('products and categories are put in order with numbers', async ({ page, request }) => {
+    await openAdmin(page, '/admin/categories/new');
+    await page.locator('#name').fill('Trake');
+    await page.locator('#description').fill('Opis');
+    await chooseImage(page, page.locator('main'), 'category keep');
+    await save(page, '/admin/categories');
+    await page.goto('/admin/products/new');
+    await page.locator('#name').fill('Traka');
+    await page.locator('#price').fill('900');
+    await page.locator('#description').fill('Opis');
+    await chooseImage(page, page.locator('div.text-center').filter({ hasText: 'Add Main Image.' }), 'product keep');
+    await save(page, '/admin/products');
+
+    for (const [entity, label, older, newer] of [['categories', 'Order', 'Šnale', 'Trake'], ['products', 'Order trending', 'Masna', 'Traka']]) {
+        await page.goto(`/admin/${entity}`);
+        const rows = page.locator('tbody tr');
+        const saveOrder = page.getByRole('button', { name: 'Save order' });
+        const number = name => page.getByLabel(`${label}, ${name}`, { exact: true });
+        await expect(rows.first()).toContainText(newer); // The last updated one
+        await expect(saveOrder).toBeDisabled();
+
+        await number(older).fill('0'); // The browser refuses it
+        await saveOrder.click();
+        await expect(rows.first()).toContainText(newer);
+        await number(older).fill('1');
+        await saveOrder.click();
+        await expect(page.getByText(`Order of ${entity} saved!`)).toBeVisible();
+        await expect(rows.first()).toContainText(older);
+        await expect(number(older)).toHaveValue('1');
+        await expect(number(newer)).toHaveValue('');
+        await expect(saveOrder).toBeDisabled();
+        expect((await (await request.get(`/api/${entity}`)).json()).map(item => item.name)).toEqual([older, newer]);
+
+        await number(older).fill('');
+        await number(older).press('Enter');
+        await expect(rows.first()).toContainText(newer);
+        await expect(number(older)).toHaveValue('');
+    }
+    await expect(page.getByText('Trending', { exact: true })).toHaveCount(2);
+});
+
 test('order attempts can be filtered', async ({ page }) => {
     await openAdmin(page, '/admin/order-attempts');
     await page.getByLabel('Attempt status').selectOption('created');

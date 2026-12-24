@@ -8,7 +8,8 @@ use Illuminate\Support\Collection;
 
 interface IApiProductServiceInterface
 {
-    public function getProducts(int|null $limit): Collection;
+    /** The last changed products first, or in the order of the trending products that the admin has set. */
+    public function getProducts(int|null $limit, bool $trending = false): Collection;
 
     public function findBySlug(string $slug): Product;
 

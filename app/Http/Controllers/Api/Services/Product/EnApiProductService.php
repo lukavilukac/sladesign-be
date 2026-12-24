@@ -9,9 +9,10 @@ use Illuminate\Support\Collection;
 
 class EnApiProductService implements IApiProductServiceInterface
 {
-    public function getProducts(int|null $limit): Collection
+    public function getProducts(int|null $limit, bool $trending = false): Collection
     {
-        return Product::orderBy('updated_at', 'desc')
+        return Product::query()
+            ->when($trending, fn ($query) => $query->inManualOrder(), fn ($query) => $query->orderBy('updated_at', 'desc'))
             ->when($limit, function ($query) use ($limit) {
                 $query->limit($limit);
             })

@@ -16,7 +16,7 @@ class ProductController
     public function all(Request $request)
     {
         $limit = $request->get('limit');
-        $products = $this->productService->getProducts($limit);
+        $products = $this->productService->getProducts($limit, trending: true);
 
         return response()->json($products);
     }
@@ -63,6 +63,7 @@ class ProductController
                 unset($product->created_at);
                 unset($product->updated_at);
                 unset($product->price);
+                unset($product->order_trending);
                 unset($product->product_translations);
 
                 return $product;
@@ -78,6 +79,7 @@ class ProductController
                 unset($category->created_at);
                 unset($category->updated_at);
                 unset($category->description);
+                unset($category->order);
                 unset($category->category_translations);
 
                 return $category;

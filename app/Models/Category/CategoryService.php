@@ -15,7 +15,7 @@ class CategoryService
 
     public function getCategoriesForAdmin()
     {
-        return Category::orderBy('updated_at', 'desc')->with('category_image')->get();
+        return Category::inManualOrder()->with('category_image')->get();
     }
 
     public function getCategoryById($id)

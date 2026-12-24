@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Models\Product\Product;
 use App\Models\Product\ProductService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
@@ -100,6 +101,20 @@ class ProductController
         $product = $this->productService->updateProduct($id, $data);
 
         session()->flash('message', 'Product ' . Str::upper($product->name) . ' updated!');
+
+        return to_route('admin.products.index');
+    }
+
+    public function saveOrder(Request $request)
+    {
+        $data = $request->validate([
+            'orders' => 'required|array',
+            'orders.*' => 'nullable|integer|between:1,9999',
+        ], [], ['orders.*' => 'order trending']);
+
+        Product::saveManualOrder($data['orders']);
+
+        session()->flash('message', 'Order of products saved!');
 
         return to_route('admin.products.index');
     }

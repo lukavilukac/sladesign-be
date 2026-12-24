@@ -27,6 +27,7 @@ Route::middleware(['web', 'auth', 'admin'])->prefix('admin')->name('admin.')->gr
         Route::get('{id}', [\App\Http\Controllers\Admin\CategoryController::class, 'show'])->name('show');
         Route::post('create', [\App\Http\Controllers\Admin\CategoryController::class, 'create'])->name('create');
         Route::put('{id}/update', [\App\Http\Controllers\Admin\CategoryController::class, 'update'])->name('update');
+        Route::patch('order', [\App\Http\Controllers\Admin\CategoryController::class, 'saveOrder'])->name('order');
     });
     //products
     Route::prefix('products')->name('products.')->group(function() {
@@ -36,6 +37,7 @@ Route::middleware(['web', 'auth', 'admin'])->prefix('admin')->name('admin.')->gr
         Route::get('{id}', [\App\Http\Controllers\Admin\ProductController::class, 'show'])->name('show');
         Route::post('create', [\App\Http\Controllers\Admin\ProductController::class, 'create'])->name('create');
         Route::put('{id}/update', [\App\Http\Controllers\Admin\ProductController::class, 'update'])->name('update');
+        Route::patch('order', [\App\Http\Controllers\Admin\ProductController::class, 'saveOrder'])->name('order');
         Route::delete('{id}', [\App\Http\Controllers\Admin\ProductController::class, 'delete'])->name('delete');
         Route::patch('{id}/restore', [\App\Http\Controllers\Admin\ProductController::class, 'restore'])->name('restore');
     });

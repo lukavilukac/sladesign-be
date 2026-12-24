@@ -11,7 +11,7 @@ class EnApiCategoryService implements IApiCategoryServiceInterface
 {
     public function getCategories(int|null $limit): Collection
     {
-        return Category::with([
+        return Category::inManualOrder()->with([
             'category_image',
             'category_translations' => function ($query) {
                 $query->where('locale', 'en');

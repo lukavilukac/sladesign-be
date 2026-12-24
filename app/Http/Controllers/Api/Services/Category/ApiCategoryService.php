@@ -10,7 +10,7 @@ class ApiCategoryService implements IApiCategoryServiceInterface
 {
     public function getCategories(int|null $limit): Collection
     {
-        $categoryQuery = Category::with('category_image');
+        $categoryQuery = Category::inManualOrder()->with('category_image');
         if ($limit) {
             $categoryQuery->limit($limit);
         }

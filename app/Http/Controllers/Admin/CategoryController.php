@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Models\Category\Category;
 use App\Models\Category\CategoryService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
@@ -80,6 +81,20 @@ class CategoryController
         $category = $this->categoryService->updateCategory($id, $data);
 
         session()->flash('message', 'Category ' . Str::upper($category->name) . ' updated!');
+
+        return to_route('admin.categories.index');
+    }
+
+    public function saveOrder(Request $request)
+    {
+        $data = $request->validate([
+            'orders' => 'required|array',
+            'orders.*' => 'nullable|integer|between:1,9999',
+        ], [], ['orders.*' => 'order']);
+
+        Category::saveManualOrder($data['orders']);
+
+        session()->flash('message', 'Order of categories saved!');
 
         return to_route('admin.categories.index');
     }
