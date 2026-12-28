@@ -33,7 +33,7 @@ class OrderToAdminTest extends TestCase
         ]);
 
         $html = (new OrderToAdmin($order, $customer))->render();
-        $this->assertSame(1, preg_match('/<a href="([^"]+)">Pogledaj porudžbinu #'.$order->id.'<\/a>/u', $html, $matches));
+        $this->assertSame(1, preg_match('/<a href="([^"]+)">Pogledaj porudžbinu '.$order->order_number.'<\/a>/u', $html, $matches));
         $url = html_entity_decode($matches[1], ENT_QUOTES, 'UTF-8');
         $this->assertMatchesRegularExpression('#^https?://#', $url);
         $this->assertSame('/admin/orders/'.$order->id, parse_url($url, PHP_URL_PATH));

@@ -20,9 +20,38 @@ class Order extends Model
 
     const PICKUP_ADDRESS = 'Jovana Cvijića 39, Novi Sad'; // Keep in sync with the storefront (siteContent.ts)
 
+    // Without the characters that are easily mixed up (0 and O, 1, I and L) and without vowels, so that no word can appear
+    const NUMBER_CHARACTERS = 'BCDFGHJKMNPQRSTVWXYZ23456789';
+
+    const NUMBER_LENGTH = 5;
+
     protected $attributes = ['delivery_method' => self::DELIVERY];
 
-    protected $fillable = ['order_date', 'shipping_id', 'user_id', 'price', 'order_status_id', 'note', 'shipping_price', 'delivery_method', 'tracking_number', 'pickup_ready_at'];
+    protected $fillable = ['order_date', 'shipping_id', 'user_id', 'price', 'order_status_id', 'note', 'shipping_price', 'delivery_method', 'tracking_number', 'pickup_ready_at', 'checkout_key'];
+
+    protected static function booted(): void
+    {
+        static::creating(function (Order $order) {
+            $order->order_number ??= self::newOrderNumber();
+        });
+    }
+
+    /**
+     * The number shown to people instead of the id, which would tell how many orders the shop has.
+     * It is not a secret: it must never be enough to open an order.
+     */
+    public static function newOrderNumber(): string
+    {
+        do {
+            $number = '';
+            for ($i = 0; $i < self::NUMBER_LENGTH; $i++) {
+                $number .= self::NUMBER_CHARACTERS[random_int(0, strlen(self::NUMBER_CHARACTERS) - 1)];
+            }
+            // At least one letter, so that it does not look like an id
+        } while (ctype_digit($number) || self::where('order_number', $number)->exists());
+
+        return $number;
+    }
 
     public function isPickup(): bool
     {

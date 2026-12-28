@@ -22,7 +22,7 @@ const OrderModalContent = ({setOpenModal, order, address}) => {
 
             <div className="px-4 py-6 sm:px-6">
                 <h3 className="text-base font-semibold leading-7 text-gray-900">Order Number</h3>
-                <p className="mt-1 max-w-2xl text-sm leading-6 text-gray-500">{order.id}</p>
+                <p className="mt-1 max-w-2xl text-sm leading-6 text-gray-500">{order.order_number}</p>
             </div>
 
             <div className="mt-6 border-t border-gray-100">

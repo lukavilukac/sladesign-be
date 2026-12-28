@@ -170,23 +170,29 @@ test('a storefront order is priced by the server and managed by the admin', asyn
         order_lines: [{ product_id: product.id, quantity: 2, price: 1, modifier_ids: [product.modifier_groups[0].modifiers[0].id] }]
     } });
     expect(response.status()).toBe(201);
+    const { order_number: number } = await response.json();
+    expect(number).toMatch(/^[B-Z2-9]{5}$/);
 
     await openAdmin(page, '/admin/orders');
     const card = page.locator('li').filter({ hasText: 'Test Kupac' }); // Draggable cards have the button role
     await expect(card).toContainText('5100');
+    await expect(card).toContainText(number);
     await card.getByRole('button', { name: 'Details' }).click();
     await expect(page.getByRole('dialog')).toContainText('kupac@example.invalid');
     await expect(page.getByRole('dialog')).toContainText('Boja: Crvena');
+    await expect(page.getByRole('dialog')).toContainText(number);
     await expect(page.getByRole('dialog')).toContainText('Zvonite dvaput');
 
     await page.goto('/admin/table-orders');
     const row = page.getByRole('row', { name: /Test Kupac/ });
+    await expect(row.getByRole('cell').first()).toHaveText(number);
     await row.getByRole('button', { name: 'Pending' }).click();
     await page.getByRole('menuitem').getByText('Sent', { exact: true }).click();
     await expect(row.getByRole('button', { name: 'Sent' })).toBeVisible();
 
     await row.getByRole('link', { name: /View/ }).click();
     await expect(page.getByText(/^5100(\.00)? rsd$/).first()).toBeVisible();
+    await expect(page.getByText(`Order Number: ${number}`)).toBeVisible();
     await expect(page.getByText('381601234567').first()).toBeVisible();
     await expect(page.getByText('11000', { exact: true })).toBeVisible();
     await expect(page.getByText('Zvonite dvaput', { exact: true })).toBeVisible();
@@ -411,8 +417,10 @@ test('order attempts can be filtered', async ({ page }) => {
     await page.getByLabel('Attempt status').selectOption('created');
     await page.getByRole('button', { name: 'Filter' }).click();
     await expect(page).toHaveURL(/status=created/);
+    await expect(page.locator('tbody a').nth(1)).toHaveText(/^[B-Z2-9]{5}$/);
     await page.locator('tbody a').first().click();
     await expect(page.getByRole('heading', { name: /^Attempt / })).toBeVisible();
+    await expect(page.getByRole('link', { name: /^Open order [B-Z2-9]{5}$/ })).toBeVisible();
     await page.goto('/admin/order-attempts?status=failed');
     await expect(page.getByText('No attempts found.')).toBeVisible();
 });

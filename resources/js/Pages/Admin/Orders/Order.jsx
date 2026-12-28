@@ -15,7 +15,7 @@ const Order = ({order, shippingPrice, attempts = []}) => {
         <div className="overflow-hidden bg-white shadow-sm sm:rounded-lg">
             <div className="px-4 py-6 sm:px-6">
                 <h3 className="text-base font-semibold leading-7 text-gray-900">Order Information</h3>
-                <p className="mt-1 max-w-2xl text-sm leading-6 text-gray-500">Order Number: {order.id}</p>
+                <p className="mt-1 max-w-2xl text-sm leading-6 text-gray-500">Order Number: {order.order_number}</p>
             </div>
             <div className="border-t border-gray-100">
                 <dl className="divide-y divide-gray-100">

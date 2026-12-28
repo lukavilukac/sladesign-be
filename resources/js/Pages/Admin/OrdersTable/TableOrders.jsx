@@ -57,6 +57,9 @@ const TableOrders = () => {
                             <thead>
                             <tr>
                                 <th scope="col" className="py-3.5 pl-4 pr-3 text-left text-sm font-semibold text-gray-900 sm:pl-0">
+                                    Order
+                                </th>
+                                <th scope="col" className="py-3.5 pl-4 pr-3 text-left text-sm font-semibold text-gray-900 sm:pl-0">
                                     Address
                                 </th>
                                 <th scope="col" className="py-3.5 pl-4 pr-3 text-left text-sm font-semibold text-gray-900 sm:pl-0">
@@ -79,6 +82,7 @@ const TableOrders = () => {
                             <tbody className="divide-y divide-gray-200 bg-white">
                             {orders && Object.entries(orders).map(([orderKey, order])  => (
                                 <tr key={order.id}>
+                                    <td className="whitespace-nowrap py-5 pl-4 pr-3 text-sm font-medium text-gray-900 sm:pl-0">{order.order_number}</td>
                                     <td className="whitespace-nowrap py-5 pl-4 pr-3 text-sm sm:pl-0">
                                         <div className="flex items-center">
                                             <div className="h-11 w-11 shrink-0">
@@ -122,7 +126,7 @@ const TableOrders = () => {
                                     </td>
                                     <td className="relative whitespace-nowrap py-5 pl-3 pr-4 text-right text-sm font-medium sm:pr-0">
                                         <a href={route('admin.orders.show', order.id)} className="text-indigo-600 hover:text-indigo-900">
-                                            View<span className="sr-only">, {order.value}</span>
+                                            View<span className="sr-only">, {order.order_number}</span>
                                         </a>
                                     </td>
                                 </tr>

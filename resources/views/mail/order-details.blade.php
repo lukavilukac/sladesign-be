@@ -43,7 +43,7 @@
     </tr>
     <tr>
         <td colspan="2" style="border: 1px solid #ddd; padding: 10px; text-align: right;"><strong>Broj porudžbine:</strong></td>
-        <td style="border: 1px solid #ddd; padding: 10px;"><strong>{{ $order->id }}</strong></td>
+        <td style="border: 1px solid #ddd; padding: 10px;"><strong>{{ $order->order_number }}</strong></td>
     </tr>
     <tr>
         <td colspan="2" style="border: 1px solid #ddd; padding: 10px; text-align: right;"><strong>Datum:</strong></td>

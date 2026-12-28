@@ -68,9 +68,9 @@ class OrderController
             'redirectRoute' => 'nullable'
         ]);
 
-        $this->orderService->updateOrder($orderId, Arr::only($data, ['order_status_id']));
+        $order = $this->orderService->updateOrder($orderId, Arr::only($data, ['order_status_id']));
 
-        session()->flash('message', 'Order ' . $orderId . ' updated!');
+        session()->flash('message', 'Order '.$order->order_number.' updated!');
 
         $redirectUrl = data_get($data, 'redirectRoute', 'admin.orders.index');
 

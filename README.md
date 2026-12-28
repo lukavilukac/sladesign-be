@@ -170,9 +170,16 @@ back up and restrict database access accordingly. No automatic pruning is schedu
 set a retention policy before scheduling cleanup. Spatie's `activitylog:clean`
 (default 365 days) removes activities, but does not prune `order_attempts` payloads.
 
-An optional `checkout_id` UUID can be sent by the storefront to find related retries.
-Each request still receives a separate attempt ID. This is correlation only, **not
-idempotency**, and supplied checkout IDs are not treated as proof of identity.
+An optional `checkout_id` UUID is sent by the storefront and stays the same until the
+order succeeds. The same `checkout_id` with the same content returns the order that was
+already saved (HTTP 200 instead of 201), without a second order or a second email; the
+attempt gets the status `duplicate`. The key is a hash of the ID and the content in
+`orders.checkout_key`, so an order changed before the retry is a new order. Each request
+still receives a separate attempt ID, and supplied checkout IDs are not proof of identity.
+
+`orders.order_number` is the number shown in emails, the admin and the storefront: 5 random
+characters without vowels and look-alikes. The `id` stays internal (relations, admin URLs).
+The number is not a secret and must not be enough to open an order.
 Existing clients need no change. Events use the authenticated actor (with a name /
 email snapshot), Guest for unauthenticated checkout, or System for background work.
 The customer attached to an order is not assumed to be the authenticated actor.

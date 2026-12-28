@@ -13,4 +13,9 @@ class OrderAttempt extends Model
     protected $guarded = [];
 
     protected $casts = ['payload' => 'array', 'validated_payload' => 'array'];
+
+    public function order()
+    {
+        return $this->belongsTo(Order::class);
+    }
 }

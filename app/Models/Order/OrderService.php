@@ -10,6 +10,7 @@ use App\Models\Shipping\Shipping;
 use App\Models\User;
 use App\Services\OrderAudit;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Mail\Mailable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -50,8 +51,12 @@ class OrderService
             ->first();
     }
 
+    /**
+     * An order that was already saved is returned instead of being made again; wasRecentlyCreated is false then.
+     */
     public function createOrder(array $data): Order
     {
+        $checkoutKey = $this->checkoutKey($data);
         $audit = app(OrderAudit::class);
         $previousAttempt = $audit->attempt;
         $attempt = $audit->attempt ?? $audit->begin($data, 'service');
@@ -61,8 +66,11 @@ class OrderService
         try {
             $attempt->update(['validated_payload' => $audit->payload($data), 'status' => 'processing']);
             $audit->record('validation_passed');
+            if ($order = $this->findRepeated($checkoutKey)) {
+                return $this->repeated($order, $attempt);
+            }
             try {
-                $order = DB::transaction(function () use ($data, $attempt, $audit, &$phase, &$completed) {
+                $order = DB::transaction(function () use ($data, $checkoutKey, $attempt, $audit, &$phase, &$completed) {
                     $phase = 'customer';
                     $phoneNumber = $data['country_code'].$data['phone_number'];
                     $pickup = ($data['delivery_method'] ?? null) === Order::PICKUP;
@@ -87,6 +95,7 @@ class OrderService
                         'user_id' => $user->id, 'order_date' => now(),
                         'order_status_id' => $data['order_status_id'] ?? Order::PENDING,
                         'price' => $data['price'], 'shipping_id' => $shipping?->id,
+                        'checkout_key' => $checkoutKey,
                         'delivery_method' => $pickup ? Order::PICKUP : Order::DELIVERY,
                         'shipping_price' => $pickup ? 0 : OrderPricing::currentShippingPrice($shipping->country, $data['price']),
                     ] + array_filter(['note' => $data['note'] ?? null]));
@@ -112,6 +121,10 @@ class OrderService
                 });
             } catch (Throwable $exception) {
                 // DB::transaction has already rolled back all business and model-audit writes.
+                // The same order may have been saved by a request that was running at the same time.
+                if ($exception instanceof UniqueConstraintViolationException && $order = $this->findRepeated($checkoutKey)) {
+                    return $this->repeated($order, $attempt->refresh());
+                }
                 $attempt->refresh()->update(['status' => 'failed', 'order_id' => null]);
                 $audit->record('creation_failed', properties: [
                     'phase' => $phase, 'exception' => $exception::class,
@@ -139,6 +152,28 @@ class OrderService
         } finally {
             $audit->attempt = $previousAttempt;
         }
+    }
+
+    /**
+     * The shop sends the same checkout_id until the order succeeds. The content is a part of the key,
+     * because a customer who changed something before trying again must not be left with the old order.
+     */
+    private function checkoutKey(array $data): ?string
+    {
+        return isset($data['checkout_id']) ? hash('sha256', serialize($data)) : null;
+    }
+
+    private function findRepeated(?string $checkoutKey): ?Order
+    {
+        return $checkoutKey ? Order::where('checkout_key', $checkoutKey)->first() : null;
+    }
+
+    private function repeated(Order $order, OrderAttempt $attempt): Order
+    {
+        $attempt->update(['status' => 'duplicate', 'order_id' => $order->id]);
+        app(OrderAudit::class)->record('duplicate_order_returned', $order);
+
+        return $order;
     }
 
     private function sendOrderMail(Order $order, Mailable $mail, ?string $recipient, string $kind): bool

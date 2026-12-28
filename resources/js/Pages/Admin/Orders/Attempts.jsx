@@ -1,6 +1,6 @@
 import AdminLayout from '@/Layouts/AdminLayout.jsx';
 
-const statuses = ['received', 'processing', 'validation_failed', 'failed', 'created', 'created_with_mail_errors'];
+const statuses = ['received', 'processing', 'validation_failed', 'failed', 'created', 'created_with_mail_errors', 'duplicate'];
 export default function Attempts({attempts, filters}) {
     return <AdminLayout>
         <div className="rounded-lg bg-white p-6 shadow-sm">
@@ -17,7 +17,7 @@ export default function Attempts({attempts, filters}) {
                     <td className="py-3 pr-3">{new Date(attempt.created_at).toLocaleString()}</td>
                     <td className="pr-3"><a className="text-indigo-700" href={`/admin/order-attempts/${attempt.id}`}>{attempt.id}</a></td>
                     <td className="pr-3">{attempt.status.replaceAll('_', ' ')}</td>
-                    <td>{attempt.order_id ? <a className="text-indigo-700" href={`/admin/orders/${attempt.order_id}`}>#{attempt.order_id}</a> : 'Not created'}</td>
+                    <td>{attempt.order_id ? <a className="text-indigo-700" href={`/admin/orders/${attempt.order_id}`}>{attempt.order?.order_number ?? 'Order'}</a> : 'Not created'}</td>
                 </tr>)}
             </tbody></table></div>
             {!attempts.data.length && <p className="py-4">No attempts found.</p>}

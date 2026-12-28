@@ -31,7 +31,7 @@
 @endif
 
 <p>Detalji:</p>
-<p><a href="{{ route('admin.orders.show', ['id' => $order->id]) }}">Pogledaj porudžbinu #{{ $order->id }}</a></p>
+<p><a href="{{ route('admin.orders.show', ['id' => $order->id]) }}">Pogledaj porudžbinu {{ $order->order_number }}</a></p>
 
 @include('mail.order-details')
 

@@ -23,6 +23,7 @@ export default function OrderCard({order, toggleOpenModal}) {
                         <div className="-ml-1 -mt-1 flex flex-wrap items-center justify-between sm:flex-nowrap">
                             <div className="ml-1 mt-1">
                                 <h3 className="text-base text-xs font-semibold leading-6 text-gray-900">{order.user.first_name + ' ' + order.user.last_name}</h3>
+                                <p className="text-xs text-gray-500">{order.order_number}</p>
                             </div>
                             <div className="ml-1 mt-1 shrink-0">
                                 <button

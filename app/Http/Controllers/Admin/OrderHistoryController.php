@@ -14,10 +14,11 @@ class OrderHistoryController
     public function attempts(Request $request)
     {
         $filters = $request->validate([
-            'status' => 'nullable|in:received,processing,validation_failed,failed,created,created_with_mail_errors',
+            'status' => 'nullable|in:received,processing,validation_failed,failed,created,created_with_mail_errors,duplicate',
             'checkout_id' => 'nullable|uuid',
         ]);
         $attempts = OrderAttempt::query()->select(['id', 'checkout_id', 'order_id', 'status', 'created_at'])
+            ->with('order:id,order_number')
             ->when($filters['status'] ?? null, fn ($query, $status) => $query->where('status', $status))
             ->when($filters['checkout_id'] ?? null, fn ($query, $id) => $query->where('checkout_id', $id))
             ->latest()->orderByDesc('id')->paginate(25)->withQueryString();
@@ -27,7 +28,7 @@ class OrderHistoryController
 
     public function attempt(OrderAttempt $attempt)
     {
-        return Inertia::render('Admin/Orders/Attempt', ['attempt' => $attempt]);
+        return Inertia::render('Admin/Orders/Attempt', ['attempt' => $attempt->load('order:id,order_number')]);
     }
 
     public function orderHistory(Request $request, Order $order)

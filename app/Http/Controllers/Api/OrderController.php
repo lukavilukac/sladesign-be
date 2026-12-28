@@ -24,9 +24,9 @@ class OrderController
         $data = $request->validated();
         $data['order_status_id'] = Order::PENDING;
 
-        $this->orderService->createOrder($data);
+        $order = $this->orderService->createOrder($data);
 
-        return response()->json([], 201);
+        return response()->json(['order_number' => $order->order_number], $order->wasRecentlyCreated ? 201 : 200);
     }
 
     public function update($id, Request $request)
