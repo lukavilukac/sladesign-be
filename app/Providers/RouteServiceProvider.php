@@ -33,6 +33,9 @@ class RouteServiceProvider extends ServiceProvider
                 : Limit::perMinute(60)->by($visitor);
         });
 
+        // Many phones share one address of a mobile operator.
+        RateLimiter::for('stats', fn (Request $request) => Limit::perMinute(300)->by('stats:'.$request->ip()));
+
         // Every order sends two emails, so without a limit a stranger could flood the shop and any inbox.
         RateLimiter::for('orders', function (Request $request) {
             $email = $request->input('email_address');

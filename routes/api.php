@@ -21,6 +21,10 @@ use Illuminate\Support\Facades\Route;
 Route::middleware('api')->group(function () {
     Route::post('orders/create', [\App\Http\Controllers\Api\OrderController::class, 'create'])->middleware(['throttle:orders', \App\Http\Middleware\TrackOrderAttempt::class]);
 
+    // Has its own limit: with the common one, looking around the shop would use up the requests an order needs.
+    Route::post('stats', [\App\Http\Controllers\Api\StatsController::class, 'count'])
+        ->withoutMiddleware(\Illuminate\Routing\Middleware\ThrottleRequests::class.':api')->middleware('throttle:stats');
+
     Route::get('categories', [\App\Http\Controllers\Api\CategoryController::class, 'all']);
     Route::get('products', [\App\Http\Controllers\Api\ProductController::class, 'all']);
     Route::get('products/find-by-slug/{slug}', [\App\Http\Controllers\Api\ProductController::class, 'findBySlug']);

@@ -256,3 +256,11 @@ docker compose -f docker/compose.e2e.yml down -v
 ```
 
 Run `down -v` before repeating them: the tests expect an empty catalog.
+
+## Shop statistics
+
+The storefront sends anonymous events to `POST /api/stats` and `shop_stats` keeps only
+daily totals: no visitor rows, identifiers or IP addresses. They are shown under Analytics
+in the admin; orders are read from the `orders` table. `SHOP_URL` is the address of the
+storefront: events are accepted only from it and from `sladesignshop.com`, and the links for
+Instagram are made from it, so set it when the shop moves to its final domain.

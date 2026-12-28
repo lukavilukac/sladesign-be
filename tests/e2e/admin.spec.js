@@ -424,3 +424,30 @@ test('order attempts can be filtered', async ({ page }) => {
     await page.goto('/admin/order-attempts?status=failed');
     await expect(page.getByText('No attempts found.')).toBeVisible();
 });
+
+test('analytics shows what the shop has counted and gives the links for Instagram', async ({ page, request }) => {
+    const product = await (await request.get('/api/products/find-by-slug/masna')).json();
+    const count = async data => expect((await request.post('/api/stats', {
+        data: JSON.stringify(data),
+        headers: { 'Content-Type': 'text/plain', Origin: 'http://shop.example.invalid', 'User-Agent': 'Mozilla/5.0 (iPhone) Mobile' }
+    })).status()).toBe(204);
+    for (let i = 0; i < 3; i++) await count({ event: 'visit', utm_source: 'ig', utm_medium: 'paid', utm_campaign: '1200001', utm_content: '3400001' });
+    await count({ event: 'visit', referrer: 'www.google.com' });
+    await count({ event: 'view_product', product_id: product.id });
+    await count({ event: 'add_to_cart', product_id: product.id, detail: 'card' });
+
+    await openAdmin(page, '/admin/orders');
+    await page.getByRole('link', { name: 'Analytics' }).click();
+    await expect(page.getByRole('table', { name: 'Where visits come from' }).getByRole('row', { name: 'Instagram ad 3 3' })).toBeVisible();
+    await expect(page.getByRole('table', { name: 'Campaigns and ads' }).getByRole('row', { name: 'Instagram ad 1200001 3400001 3' })).toBeVisible();
+    await expect(page.getByRole('table', { name: 'Products' }).getByRole('row', { name: /^Masna 1 1 \d+$/ })).toBeVisible();
+    await expect(page.getByText('Button on a product card')).toBeVisible();
+    await expect(page.getByText('http://shop.example.invalid/?utm_source=instagram&utm_medium=story')).toBeVisible();
+
+    await page.getByRole('navigation', { name: 'Period' }).getByRole('link', { name: 'Today' }).click();
+    await expect(page.getByRole('link', { name: 'Today' })).toHaveAttribute('aria-current', 'page');
+    await page.getByLabel('From', { exact: true }).fill('2026-01-01');
+    await page.getByLabel('To', { exact: true }).fill('2026-01-31');
+    await page.getByRole('button', { name: 'Show' }).click();
+    await expect(page.getByText('No visits in this period yet.')).toBeVisible();
+});

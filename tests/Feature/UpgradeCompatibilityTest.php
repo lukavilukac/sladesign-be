@@ -24,6 +24,7 @@ class UpgradeCompatibilityTest extends TestCase
             ['/admin/modifier-groups', 'Admin/ModifierGroups/ModifierGroups'],
             ['/admin/orders', 'Admin/Orders/Orders'],
             ['/admin/table-orders', 'Admin/OrdersTable/TableOrders'],
+            ['/admin/analytics', 'Admin/Analytics/Analytics'],
             ['/admin/product/images', 'Admin/Images/Images'],
             ['/admin/category/images', 'Admin/Images/Images'],
         ];
