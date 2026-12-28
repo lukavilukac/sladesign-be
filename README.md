@@ -269,7 +269,7 @@ customer comes with the order as `link`, but it is only added to the totals of t
 to its final domain.
 
 A tag (`link_tags`) is the name of one campaign, the same in its links for a Story, a post, a Reel,
-a DM and an ad (`utm_campaign`). "Results by tag" and "Products by tag" are made from the totals
+a DM and an ad (`utm_campaign`), which can open the home page, a category or a product. "Results by tag" and "Products by tag" are made from the totals
 under that name, so they stay when the tag is deleted. `GET /api/link-tags/{name}` tells the
 storefront whether a tag is in the list: only then it asks the visitor for consent to remember the
 link on their device, which Serbian law requires (Zakon o elektronskim komunikacijama, article 160).

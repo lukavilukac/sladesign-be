@@ -2,6 +2,8 @@
 
 namespace Tests\Feature;
 
+use App\Models\Category\Category;
+use App\Models\Image\CategoryImage\CategoryImage;
 use App\Models\Image\ProductImage\ProductImage;
 use App\Models\Order\Order;
 use App\Models\Order\OrderAttempt;
@@ -364,6 +366,17 @@ class AnalyticsTest extends TestCase
         $this->delete("/admin/analytics/tags/$tag->id")->assertNotFound();
         $this->getJson("/api/link-tags/$tag->name")->assertExactJson(['valid' => false]);
         $this->assertDatabaseHas('shop_stats', ['campaign' => $tag->name, 'total' => 1]); // The results stay
+    }
+
+    public function test_the_links_can_open_any_category_or_product_that_is_for_sale(): void
+    {
+        $image = CategoryImage::create(['path' => '/storage/test.jpg']);
+        $category = Category::create(['name' => 'Rajfovi', 'slug' => 'rajfovi', 'description' => 'Test', 'category_image_id' => $image->id]);
+        Product::create(['name' => 'Traka', 'slug' => 'traka', 'description' => 'Test', 'price' => 50, 'product_image_id' => $this->product->product_image_id])->delete();
+
+        $this->page()->assertInertia(fn (Assert $page) => $page
+            ->where('pages.categories', [['id' => $category->id, 'name' => 'Rajfovi', 'slug' => 'rajfovi']])
+            ->where('pages.products', [['id' => $this->product->id, 'name' => 'Masna', 'slug' => 'masna']]));
     }
 
     public function test_only_an_admin_can_change_the_tags(): void

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Models\Category\Category;
 use App\Models\Order\Order;
 use App\Models\OrderLine\OrderLine;
 use App\Models\Product\Product;
@@ -53,6 +54,10 @@ class AnalyticsController
                 ->selectRaw('detail as name, sum(total) as visits')->orderByDesc('visits')->limit(10)->get(),
             'tags' => $this->tags($stats),
             'savedTags' => LinkTag::latest('id')->get(['id', 'name']),
+            'pages' => [
+                'categories' => Category::orderBy('name')->get(['id', 'name', 'slug']),
+                'products' => Product::orderBy('name')->get(['id', 'name', 'slug']),
+            ],
             'products' => $this->products($stats, $orders),
             'details' => $stats()->whereIn('event', ['add_to_cart', 'view_cart', 'checkout_error', 'link_consent'])->groupBy('event', 'detail')
                 ->selectRaw('event, detail, sum(total) as total')->orderByDesc('total')->get()->groupBy('event'),

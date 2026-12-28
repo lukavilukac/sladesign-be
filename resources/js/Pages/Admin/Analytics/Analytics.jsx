@@ -120,7 +120,22 @@ const NewTag = () => {
     );
 };
 
-const TagLinks = ({ tag: { id, name }, shopUrl, open }) => {
+// The addresses are those of the Serbian pages of the shop.
+const PageChoice = ({ pages, value, onChange }) => (
+    <div className="mb-4">
+        <label htmlFor="link-page" className="block text-sm font-medium text-gray-900">Links open</label>
+        <select id="link-page" value={value} onChange={event => onChange(event.target.value)} className="mt-1 w-full max-w-sm rounded border-gray-300 text-sm">
+            <option value="/">Home page</option>
+            {[['Categories', '/kategorije/', pages.categories], ['Products', '/proizvod/', pages.products]].map(([label, path, items]) => items.length > 0 && (
+                <optgroup key={path} label={label}>
+                    {items.map(({ id, name, slug }) => <option key={id} value={path + slug}>{name}</option>)}
+                </optgroup>
+            ))}
+        </select>
+    </div>
+);
+
+const TagLinks = ({ tag: { id, name }, pageUrl, open }) => {
     const remove = () => {
         if (window.confirm(`Delete the tag "${name}"? Its links still open the shop and its results stay here, but its visitors are no longer asked for consent.`)) {
             router.delete(route('admin.analytics.tags.delete', id), { preserveScroll: true });
@@ -132,16 +147,19 @@ const TagLinks = ({ tag: { id, name }, shopUrl, open }) => {
             <summary className="cursor-pointer font-semibold text-gray-900">{name}</summary>
             <div className="mt-3 sm:pl-4">
                 {[['Story', 'story'], ['Post', 'post'], ['Reel', 'reel'], ['DM', 'dm']].map(([label, place]) => (
-                    <CopyRow key={place} label={label} tag={name} text={`${shopUrl}/?utm_source=instagram&utm_medium=${place}&utm_campaign=${name}`}/>
+                    <CopyRow key={place} label={label} tag={name} text={`${pageUrl}?utm_source=instagram&utm_medium=${place}&utm_campaign=${name}`}/>
                 ))}
-                <CopyRow label="Ads" tag={name} text={`utm_source={{site_source_name}}&utm_medium=paid&utm_campaign=${name}&utm_content={{ad.id}}`}/>
+                <CopyRow label="Ads, website URL" tag={name} text={pageUrl}/>
+                <CopyRow label="Ads, URL parameters" tag={name} text={`utm_source={{site_source_name}}&utm_medium=paid&utm_campaign=${name}&utm_content={{ad.id}}`}/>
                 <button type="button" aria-label={`Delete tag: ${name}`} onClick={remove} className="mt-1 font-medium text-red-600 hover:text-red-900">Delete tag</button>
             </div>
         </details>
     );
 };
 
-export default function Analytics({ from, to, today, countedSince, totals, orders, days, sources, sites, tags, savedTags, products, details, shopUrl }) {
+export default function Analytics({ from, to, today, countedSince, totals, orders, days, sources, sites, tags, savedTags, pages, products, details, shopUrl }) {
+    const [linkPage, setLinkPage] = useState('/');
+    const pageUrl = shopUrl + linkPage;
     const answers = Object.fromEntries((details.link_consent ?? []).map(({ detail, total }) => [detail, total]));
     const periods = [['Today', 0], ['7 days', 6], ['30 days', 29], ['90 days', 89]].map(([name, before]) => ({ name, from: daysBefore(today, before) }));
 
@@ -220,12 +238,13 @@ export default function Analytics({ from, to, today, countedSince, totals, order
 
             <Section title="Tags and links for Instagram" note="Make one tag for one campaign and use it in the Story, the post and the Reel. Each place has its own link, so you see them both together and separately. Only visitors whose link has a tag from this list are asked whether the shop may remember the link.">
                 <NewTag/>
-                {savedTags.map((tag, index) => <TagLinks key={tag.id} tag={tag} shopUrl={shopUrl} open={index === 0}/>)}
-                <CopyRow label="Profile link" text={`${shopUrl}/?utm_source=instagram&utm_medium=bio`}/>
+                <PageChoice pages={pages} value={linkPage} onChange={setLinkPage}/>
+                {savedTags.map((tag, index) => <TagLinks key={tag.id} tag={tag} pageUrl={pageUrl} open={index === 0}/>)}
+                <CopyRow label="Profile link" text={`${pageUrl}?utm_source=instagram&utm_medium=bio`}/>
                 <ul className="max-w-3xl list-disc space-y-1 pl-5 text-sm text-gray-600">
-                    <li>For another page, open it in the shop and add the part from the question mark to its address.</li>
+                    <li>Choose under “Links open” whether the links lead to the home page, a category or a product. The results of a tag are counted together for all pages.</li>
                     <li>On an ordinary account a link in the caption of a post or a Reel cannot be tapped. Put it in your profile, where there is room for 5 links, or send it in a DM.</li>
-                    <li>For ads, paste the text into the field “URL parameters” in Meta Ads Manager. Meta fills in the network and the ad by itself.</li>
+                    <li>For ads, paste the two texts into the fields “Website URL” and “URL parameters” in Meta Ads Manager. Meta fills in the network and the ad by itself.</li>
                 </ul>
             </Section>
 

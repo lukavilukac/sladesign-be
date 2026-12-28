@@ -479,6 +479,16 @@ test('a tag gives the links for a Story, a post, a Reel, a DM and an ad', async 
     await expect(link('bio')).toBeVisible();
     expect(await isValid('novogodisnje-masne-djurdja')).toBe(true);
 
+    for (const [name, path] of [['Šnale', '/kategorije/snale'], ['Masna', '/proizvod/masna'], ['Home page', '/']]) {
+        await page.getByLabel('Links open').selectOption({ label: name });
+        const address = `http://shop.example.invalid${path}`;
+        for (const place of ['story', 'post', 'reel', 'dm']) {
+            await expect(page.getByText(`${address}?utm_source=instagram&utm_medium=${place}&utm_campaign=novogodisnje-masne-djurdja`, { exact: true })).toBeVisible();
+        }
+        await expect(page.getByText(`${address}?utm_source=instagram&utm_medium=bio`, { exact: true })).toBeVisible();
+        await expect(page.getByText(address, { exact: true })).toBeVisible(); // For an ad
+    }
+
     await add('novogodišnje mašne đurđa');
     await expect(page.getByRole('alert')).toHaveText('You already have this tag.');
     await add('1200001'); // The name that an ad already uses
