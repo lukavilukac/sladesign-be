@@ -3,6 +3,9 @@ import { test, expect } from '@playwright/test';
 // Local admin created by AdminSeeder.
 const admin = { email: 'pera@admin.com', password: 'test1234' };
 
+// The link of an ad: brings one order and some visits.
+const ad = { utm_source: 'ig', utm_medium: 'paid', utm_campaign: '1200001', utm_content: '3400001' };
+
 // Each test builds on the catalog created by the previous ones.
 test.describe.configure({ mode: 'serial' });
 
@@ -205,7 +208,7 @@ test('a storefront order is priced by the server and managed by the admin', asyn
 test('a pickup order is clearly marked in the admin', async ({ page, request }) => {
     const product = await (await request.get('/api/products/find-by-slug/masna')).json();
     const response = await request.post('/api/orders/create', { data: {
-        email_address: 'preuzimanje@example.invalid', first_name: 'Licno', last_name: 'Preuzima', delivery_method: 'pickup',
+        email_address: 'preuzimanje@example.invalid', first_name: 'Licno', last_name: 'Preuzima', delivery_method: 'pickup', link: ad,
         country_name: 'Serbia', country_code: '381', phone_number: '607654321', price: 1,
         order_lines: [{ product_id: product.id, quantity: 1, price: 1, modifier_ids: [product.modifier_groups[0].modifiers[0].id] }]
     } });
@@ -431,18 +434,24 @@ test('analytics shows what the shop has counted and gives the links for Instagra
         data: JSON.stringify(data),
         headers: { 'Content-Type': 'text/plain', Origin: 'http://shop.example.invalid', 'User-Agent': 'Mozilla/5.0 (iPhone) Mobile' }
     })).status()).toBe(204);
-    for (let i = 0; i < 3; i++) await count({ event: 'visit', utm_source: 'ig', utm_medium: 'paid', utm_campaign: '1200001', utm_content: '3400001' });
+    for (let i = 0; i < 3; i++) await count({ event: 'visit', ...ad });
     await count({ event: 'visit', referrer: 'www.google.com' });
     await count({ event: 'view_product', product_id: product.id });
-    await count({ event: 'add_to_cart', product_id: product.id, detail: 'card' });
+    await count({ event: 'add_to_cart', product_id: product.id, detail: 'card', ...ad });
 
     await openAdmin(page, '/admin/orders');
     await page.getByRole('link', { name: 'Analytics' }).click();
     await expect(page.getByRole('table', { name: 'Where visits come from' }).getByRole('row', { name: 'Instagram ad 3 3' })).toBeVisible();
-    await expect(page.getByRole('table', { name: 'Campaigns and ads' }).getByRole('row', { name: 'Instagram ad 1200001 3400001 3' })).toBeVisible();
+    await expect(page.getByRole('table', { name: 'Results by link' }).getByRole('row', { name: '1200001 Instagram ad, ad 3400001 3 1 2.550 1 0' })).toBeVisible();
     await expect(page.getByRole('table', { name: 'Products' }).getByRole('row', { name: /^Masna 1 1 \d+$/ })).toBeVisible();
     await expect(page.getByText('Button on a product card')).toBeVisible();
-    await expect(page.getByText('http://shop.example.invalid/?utm_source=instagram&utm_medium=story')).toBeVisible();
+    const link = place => page.getByText(`http://shop.example.invalid/?utm_source=instagram&utm_medium=${place}`, { exact: true });
+    await expect(link('story')).toBeVisible();
+    await page.getByLabel('Name of the Story or post').fill(' Novogodišnje mašne, Đurđa! ');
+    await expect(link('story&utm_campaign=novogodisnje-masne-djurdja')).toBeVisible();
+    await expect(link('bio')).toBeVisible();
+    await page.getByLabel('Name of the Story or post').fill('!');
+    await expect(link('story')).toBeVisible();
 
     await page.getByRole('navigation', { name: 'Period' }).getByRole('link', { name: 'Today' }).click();
     await expect(page.getByRole('link', { name: 'Today' })).toHaveAttribute('aria-current', 'page');

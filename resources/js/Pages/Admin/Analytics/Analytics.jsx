@@ -3,6 +3,9 @@ import AdminLayout from '@/Layouts/AdminLayout.jsx';
 
 const number = value => Number(value).toLocaleString('sr-RS');
 const formatDay = day => day.split('-').reverse().join('. ') + '.';
+// Short and readable in an address: "Novogodišnje mašne!" becomes "novogodisnje-masne".
+const linkName = text => text.toLowerCase().replaceAll('đ', 'dj').normalize('NFD').replace(/\p{M}/gu, '')
+    .replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '');
 const daysBefore = (day, count) => new Date(Date.parse(day) - count * 86400000).toISOString().slice(0, 10);
 
 const detailNames = {
@@ -88,9 +91,25 @@ const CopyRow = ({ label, text }) => {
     );
 };
 
-export default function Analytics({ from, to, today, countedSince, totals, orders, days, sources, sites, campaigns, products, details, shopUrl }) {
+const InstagramLinks = ({ shopUrl }) => {
+    const [name, setName] = useState('');
+    const campaign = linkName(name) && `&utm_campaign=${encodeURIComponent(linkName(name))}`;
+    const link = place => `${shopUrl}/?utm_source=instagram&utm_medium=${place}`;
+
+    return <>
+        <label htmlFor="link-name" className="block text-sm font-medium text-gray-900">Name of the Story or post</label>
+        <input id="link-name" type="text" value={name} onChange={event => setName(event.target.value)} maxLength={60} autoComplete="off"
+            placeholder="novogodisnje-masne" aria-describedby="link-name-note" className="mt-1 w-full max-w-sm rounded border-gray-300 text-sm"/>
+        <p id="link-name-note" className="mb-4 mt-1 max-w-3xl text-sm text-gray-600">Give every Story its own name, then copy the link. Under “Results by link” you will see that name.</p>
+        {[['Story', 'story'], ['DM', 'dm'], ['Post', 'post']].map(([label, place]) => <CopyRow key={place} label={label} text={link(place) + campaign}/>)}
+        <CopyRow label="Profile link" text={link('bio')}/>
+        <CopyRow label="Ads" text="utm_source={{site_source_name}}&utm_medium=paid&utm_campaign={{campaign.id}}&utm_content={{ad.id}}"/>
+        <p className="text-sm text-gray-600">For ads, paste the text into the field “URL parameters” in Meta Ads Manager. Meta fills in the campaign and the ad by itself.</p>
+    </>;
+};
+
+export default function Analytics({ from, to, today, countedSince, totals, orders, days, sources, sites, links, products, details, shopUrl }) {
     const periods = [['Today', 0], ['7 days', 6], ['30 days', 29], ['90 days', 89]].map(([name, before]) => ({ name, from: daysBefore(today, before) }));
-    const instagramLink = place => `${shopUrl}/?utm_source=instagram&utm_medium=${place}`;
 
     return <AdminLayout>
         <div className="flex flex-col gap-6">
@@ -131,27 +150,31 @@ export default function Analytics({ from, to, today, countedSince, totals, order
 
             <Section title="Visits by day"><VisitsChart days={days}/></Section>
 
-            <div className="grid gap-6 xl:grid-cols-2">
-                <Section title="Where visits come from">
-                    <Table label="Where visits come from" rows={sources} columns={[
-                        { name: 'Source', text: true, value: row => row.name },
-                        { name: 'Visits', value: row => row.visits },
-                        { name: 'On a phone', value: row => row.phone }
-                    ]}/>
-                    {sites.length > 0 && <div className="mt-5"><Table label="Other sites" rows={sites} columns={[
-                        { name: 'Other, by site', text: true, value: row => row.name },
-                        { name: 'Visits', value: row => row.visits }
-                    ]}/></div>}
-                </Section>
-                <Section title="Campaigns and ads" note="The IDs are the same as in Meta Ads Manager.">
-                    <Table label="Campaigns and ads" rows={campaigns} empty="No visits from a link with a campaign or an ad yet." columns={[
-                        { name: 'Source', text: true, value: row => row.source },
-                        { name: 'Campaign', text: true, value: row => row.campaign || '-' },
-                        { name: 'Ad', text: true, value: row => row.ad || '-' },
-                        { name: 'Visits', value: row => row.visits }
-                    ]}/>
-                </Section>
-            </div>
+            <Section title="Where visits come from">
+                <Table label="Where visits come from" rows={sources} columns={[
+                    { name: 'Source', text: true, value: row => row.name },
+                    { name: 'Visits', value: row => row.visits },
+                    { name: 'On a phone', value: row => row.phone }
+                ]}/>
+                {sites.length > 0 && <div className="mt-5"><Table label="Other sites" rows={sites} columns={[
+                    { name: 'Other, by site', text: true, value: row => row.name },
+                    { name: 'Visits', value: row => row.visits }
+                ]}/></div>}
+            </Section>
+
+            <Section title="Results by link" note="An order belongs to a link only when it is made in the same visit, so a link can have brought more than you see here. Orders that fail later are not taken away.">
+                <Table label="Results by link" rows={links} empty="No visits from Instagram, Facebook or an ad in this period yet." columns={[
+                    { name: 'Link', text: true, value: row => <>
+                        <span className="font-medium">{row.campaign || row.source}</span>
+                        <span className="block text-gray-600">{[row.campaign && row.source, row.ad && `ad ${row.ad}`].filter(Boolean).join(', ')}</span>
+                    </> },
+                    { name: 'Visits', value: row => row.visits },
+                    { name: 'Orders', value: row => row.orders }, // Before the steps, to be seen on a phone without scrolling
+                    { name: 'Value, RSD', value: row => row.value },
+                    { name: 'Added to cart', value: row => row.added },
+                    { name: 'Checkout opened', value: row => row.checkouts }
+                ]}/>
+            </Section>
 
             <Section title="Products">
                 <Table label="Products" rows={products} columns={[
@@ -174,9 +197,7 @@ export default function Analytics({ from, to, today, countedSince, totals, order
             </div>
 
             <Section title="Links for Instagram" note="Put each link in its own place, so that the visits can be told apart. For another page, open it in the shop and add the part from the question mark to its address.">
-                {[['Profile link', 'bio'], ['Story', 'story'], ['DM', 'dm'], ['Post', 'post']].map(([label, place]) => <CopyRow key={place} label={label} text={instagramLink(place)}/>)}
-                <CopyRow label="Ads" text="utm_source={{site_source_name}}&utm_medium=paid&utm_campaign={{campaign.id}}&utm_content={{ad.id}}"/>
-                <p className="text-sm text-gray-600">For ads, paste the text into the field “URL parameters” in Meta Ads Manager. Meta fills in the campaign and the ad by itself.</p>
+                <InstagramLinks shopUrl={shopUrl}/>
             </Section>
 
             <Section title="Do not count my visits" note="Open the first link once in every browser you use, also in the one inside the Instagram app. The second link turns counting on again.">

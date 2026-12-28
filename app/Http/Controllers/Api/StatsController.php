@@ -4,8 +4,6 @@ namespace App\Http\Controllers\Api;
 
 use App\Models\Stats\ShopStats;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Log;
-use Throwable;
 
 class StatsController
 {
@@ -19,12 +17,7 @@ class StatsController
         $data = json_decode($request->getContent(), true);
 
         if (in_array($host, config('shop.hosts'), true) && is_array($data)) {
-            try {
-                $stats->count($data, (string) $request->userAgent());
-            } catch (Throwable $exception) {
-                // Only logged: an error email for every visitor would be worse than a missing number.
-                Log::warning('A shop event was not counted', ['exception' => $exception->getMessage()]);
-            }
+            $stats->count($data, (string) $request->userAgent());
         }
 
         return response()->noContent();

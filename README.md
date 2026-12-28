@@ -261,6 +261,8 @@ Run `down -v` before repeating them: the tests expect an empty catalog.
 
 The storefront sends anonymous events to `POST /api/stats` and `shop_stats` keeps only
 daily totals: no visitor rows, identifiers or IP addresses. They are shown under Analytics
-in the admin; orders are read from the `orders` table. `SHOP_URL` is the address of the
+in the admin; orders are read from the `orders` table. The name of the link that brought a
+customer comes with the order as `link`, but it is only added to the totals of that link
+(event `order`): neither the order nor its audit log remembers it. `SHOP_URL` is the address of the
 storefront: events are accepted only from it and from `sladesignshop.com`, and the links for
 Instagram are made from it, so set it when the shop moves to its final domain.

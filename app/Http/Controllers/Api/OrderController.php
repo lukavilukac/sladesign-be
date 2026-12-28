@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Api\Requests\CreateOrderRequest;
 use App\Models\Order\Order;
 use App\Models\Order\OrderService;
+use App\Models\Stats\ShopStats;
 use Illuminate\Http\Request;
 
 class OrderController
@@ -19,12 +20,18 @@ class OrderController
     /**
      * @throws \Exception
      */
-    public function create(CreateOrderRequest $request)
+    public function create(CreateOrderRequest $request, ShopStats $stats)
     {
         $data = $request->validated();
         $data['order_status_id'] = Order::PENDING;
 
         $order = $this->orderService->createOrder($data);
+
+        // The link that brought the customer is not validated and not a part of the order, so it can neither refuse an order nor be saved with it.
+        // The shop leaves it out in a browser whose owner turned counting off.
+        if ($order->wasRecentlyCreated && is_array($link = $request->input('link'))) {
+            $stats->countOrder($order, $link, (string) $request->userAgent());
+        }
 
         return response()->json(['order_number' => $order->order_number], $order->wasRecentlyCreated ? 201 : 200);
     }

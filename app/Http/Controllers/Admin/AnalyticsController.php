@@ -48,12 +48,9 @@ class AnalyticsController
             ],
             'days' => $days,
             'sources' => $this->sources($stats),
-            'sites' => $stats()->where('source', 'other')->where('detail', '!=', '')->groupBy('detail')
+            'sites' => $stats()->where('event', 'visit')->where('source', 'other')->where('detail', '!=', '')->groupBy('detail')
                 ->selectRaw('detail as name, sum(total) as visits')->orderByDesc('visits')->limit(10)->get(),
-            'campaigns' => $stats()->where('event', 'visit')->where(fn ($query) => $query->where('campaign', '!=', '')->orWhere('ad', '!=', ''))
-                ->groupBy('source', 'campaign', 'ad')->selectRaw('source, campaign, ad, sum(total) as visits')
-                ->orderByDesc('visits')->limit(50)->get()
-                ->map(fn ($row) => ['source' => VisitSource::LABELS[$row->source] ?? $row->source, 'campaign' => $row->campaign, 'ad' => $row->ad, 'visits' => (int) $row->visits]),
+            'links' => $this->links($stats),
             'products' => $this->products($stats, $orders),
             'details' => $stats()->whereIn('event', ['add_to_cart', 'view_cart', 'checkout_error'])->groupBy('event', 'detail')
                 ->selectRaw('event, detail, sum(total) as total')->orderByDesc('total')->get()->groupBy('event'),
@@ -70,6 +67,25 @@ class AnalyticsController
             'visits' => (int) $devices->sum('visits'),
             'phone' => (int) $devices->where('device', 'phone')->sum('visits'),
         ])->sortByDesc('visits')->values()->all();
+    }
+
+    /**
+     * What each link brought. For sources that need no link, like Google, the later steps are not known.
+     */
+    private function links(callable $stats): array
+    {
+        $total = fn (string $event) => "sum(case when event = '$event' then total else 0 end)";
+
+        return $stats()->where('source', '!=', '')->groupBy('source', 'campaign', 'ad')
+            ->selectRaw("source, campaign, ad, {$total('visit')} as visits, {$total('add_to_cart')} as added, {$total('begin_checkout')} as checkouts, "
+                .$total(ShopStats::ORDER).' as orders, sum(amount) as value')
+            ->orderByDesc('orders')->orderByDesc('visits')->get()
+            ->filter(fn ($row) => $row->campaign.$row->ad !== '' || $row->orders > 0 || ! in_array($row->source, ['google', 'direct', 'other']))
+            ->take(100)->map(fn ($row) => [
+                'source' => VisitSource::LABELS[$row->source] ?? $row->source, 'campaign' => $row->campaign, 'ad' => $row->ad,
+                'visits' => (int) $row->visits, 'added' => (int) $row->added, 'checkouts' => (int) $row->checkouts,
+                'orders' => (int) $row->orders, 'value' => (float) $row->value,
+            ])->values()->all();
     }
 
     private function products(callable $stats, Builder $orders): array

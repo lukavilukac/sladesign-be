@@ -2,11 +2,15 @@
 
 namespace App\Models\Stats;
 
+use App\Models\Order\Order;
 use App\Models\Product\Product;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
+use Throwable;
 
 /**
- * Anonymous daily totals of what happens in the shop. Orders are not counted here, they are read from the orders table.
+ * Anonymous daily totals of what happens in the shop. The orders themselves are read from the orders table:
+ * here is only how many of them, and of what value, each link brought.
  */
 class ShopStats
 {
@@ -22,10 +26,13 @@ class ShopStats
         'checkout_error' => ['network', 'server', 'too_many', 'unavailable', 'invalid'],
     ];
 
+    /** Counted by the API when an order is saved, so the storefront must not send it. */
+    const ORDER = 'order';
+
     private const COLUMNS = ['day', 'event', 'source', 'campaign', 'ad', 'detail', 'device', 'product_id'];
 
-    // Anyone can put any text in a link, so there is a limit on how many campaigns and sites one day remembers.
-    private const MAX_VISIT_ROWS = 500;
+    // Anyone can put any text in a link, so there is a limit on how many campaigns and sites one day remembers for each event.
+    private const MAX_ROWS = 500;
 
     private const BOTS = '/bot|crawl|spider|slurp|preview|externalhit|headless|lighthouse|pagespeed|monitor/i';
 
@@ -34,47 +41,101 @@ class ShopStats
      */
     public function count(array $data, string $userAgent): void
     {
-        $event = $this->text($data, 'event');
-        if (! isset(self::EVENTS[$event]) || $userAgent === '' || preg_match(self::BOTS, $userAgent)) {
-            return;
-        }
-
-        $row = array_fill_keys(self::COLUMNS, '');
-        $row['day'] = now(self::TIMEZONE)->toDateString();
-        $row['event'] = $event;
-        $row['product_id'] = 0;
-
-        if ($event === 'visit') {
-            [$row['source'], $row['detail']] = VisitSource::find($this->text($data, 'utm_source'), $this->text($data, 'utm_medium'),
-                $this->text($data, 'utm_content'), mb_strtolower($this->text($data, 'referrer')), $userAgent);
-            $row['campaign'] = $this->text($data, 'utm_campaign');
-            $row['ad'] = str_ends_with($row['source'], '_ad') ? $this->text($data, 'utm_content') : '';
-            $row['device'] = preg_match('/Mobi|Android|iPhone|iPad/i', $userAgent) ? 'phone' : 'computer';
-            if ($row['campaign'].$row['ad'].$row['detail'] !== '' && $this->isFull($row)) {
-                $row['campaign'] = $row['ad'] = $row['detail'] = '';
-            }
-        } elseif (self::EVENTS[$event] !== []) {
-            $row['detail'] = $this->text($data, 'detail');
-            if (! in_array($row['detail'], self::EVENTS[$event], true)) {
+        $this->safely(function () use ($data, $userAgent) {
+            $event = $this->text($data, 'event');
+            if (! isset(self::EVENTS[$event]) || $userAgent === '' || preg_match(self::BOTS, $userAgent)) {
                 return;
             }
-        }
 
-        if (in_array($event, ['view_product', 'add_to_cart'])) {
-            $row['product_id'] = filter_var($data['product_id'] ?? null, FILTER_VALIDATE_INT) ?: 0;
-            if (! Product::whereKey($row['product_id'])->exists()) {
-                return;
+            $row = ['event' => $event];
+            if ($event === 'visit') {
+                [$row['source'], $row['detail']] = VisitSource::find($this->text($data, 'utm_source'), $this->text($data, 'utm_medium'),
+                    $this->text($data, 'utm_content'), mb_strtolower($this->text($data, 'referrer')), $userAgent);
+                $row = $this->named($row, $data);
+                $row['device'] = preg_match('/Mobi|Android|iPhone|iPad/i', $userAgent) ? 'phone' : 'computer';
+            } elseif (self::EVENTS[$event] !== []) {
+                $row['detail'] = $this->text($data, 'detail');
+                if (! in_array($row['detail'], self::EVENTS[$event], true)) {
+                    return;
+                }
             }
+
+            if (in_array($event, ['add_to_cart', 'begin_checkout'])) {
+                $row += $this->link($data, $userAgent);
+            }
+            if (in_array($event, ['view_product', 'add_to_cart'])) {
+                $row['product_id'] = filter_var($data['product_id'] ?? null, FILTER_VALIDATE_INT) ?: 0;
+                if (! Product::whereKey($row['product_id'])->exists()) {
+                    return;
+                }
+            }
+
+            $this->add($row);
+        });
+    }
+
+    /**
+     * Adds a new order to the totals of the link that brought the customer. The order itself does not remember the link.
+     */
+    public function countOrder(Order $order, array $link, string $userAgent): void
+    {
+        $this->safely(function () use ($order, $link, $userAgent) {
+            $row = $this->link($link, $userAgent);
+            if ($row['source'] !== '' && ! $order->user->is_admin) {
+                $this->add(['event' => self::ORDER] + $row, (float) $order->price);
+            }
+        });
+    }
+
+    /**
+     * After the first page only the parameters of the link and the app are known, so the source is often empty.
+     */
+    private function link(array $data, string $userAgent): array
+    {
+        [$source] = VisitSource::find($this->text($data, 'utm_source'), $this->text($data, 'utm_medium'), $this->text($data, 'utm_content'), '', $userAgent);
+        $row = $this->named(['source' => $source], $data);
+
+        return $source === 'direct' && $row['campaign'] === '' ? array_fill_keys(array_keys($row), '') : $row;
+    }
+
+    private function named(array $row, array $data): array
+    {
+        $row['campaign'] = $this->text($data, 'utm_campaign');
+        $row['ad'] = str_ends_with($row['source'], '_ad') ? $this->text($data, 'utm_content') : '';
+
+        return $row;
+    }
+
+    private function add(array $row, float $amount = 0): void
+    {
+        $row += ['day' => now(self::TIMEZONE)->toDateString(), 'product_id' => 0] + array_fill_keys(self::COLUMNS, '');
+        // The details of a visit are the name of a site. For the other events they come from the list above.
+        $free = $row['event'] === 'visit' ? ['campaign', 'ad', 'detail'] : ['campaign', 'ad'];
+        if (implode('', array_intersect_key($row, array_flip($free))) !== '' && $this->isFull($row)) {
+            $row = array_fill_keys($free, '') + $row;
         }
 
-        DB::transaction(fn () => DB::table('shop_stats')->upsert([$row + ['total' => 1]], self::COLUMNS,
-            ['total' => DB::raw('shop_stats.total + 1')]), 3);
+        $amount = number_format($amount, 2, '.', '');
+        DB::transaction(fn () => DB::table('shop_stats')->upsert([$row + ['total' => 1, 'amount' => $amount]], self::COLUMNS,
+            ['total' => DB::raw('shop_stats.total + 1'), 'amount' => DB::raw("shop_stats.amount + $amount")]), 3);
     }
 
     private function isFull(array $row): bool
     {
         return ! DB::table('shop_stats')->where($row)->exists()
-            && DB::table('shop_stats')->where('day', $row['day'])->where('event', 'visit')->count() >= self::MAX_VISIT_ROWS;
+            && DB::table('shop_stats')->where('day', $row['day'])->where('event', $row['event'])->count() >= self::MAX_ROWS;
+    }
+
+    /**
+     * The shop must work also when counting does not. Only logged: an error email for every visitor would be worse than a missing number.
+     */
+    private function safely(callable $count): void
+    {
+        try {
+            $count();
+        } catch (Throwable $exception) {
+            Log::warning('A shop event was not counted', ['exception' => $exception->getMessage()]);
+        }
     }
 
     /**
