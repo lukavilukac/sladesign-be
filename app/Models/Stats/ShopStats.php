@@ -24,10 +24,13 @@ class ShopStats
         'view_cart' => ['header', 'product', 'checkout'],
         'begin_checkout' => [],
         'checkout_error' => ['network', 'server', 'too_many', 'unavailable', 'invalid'],
+        'link_consent' => ['yes', 'no'], // The answer of a visitor who was asked whether the shop may remember the link
     ];
 
-    /** Counted by the API when an order is saved, so the storefront must not send it. */
+    /** Counted by the API when an order is saved, so the storefront must not send them. */
     const ORDER = 'order';
+
+    const ORDERED_PRODUCT = 'ordered_product'; // The total is the number of pieces
 
     private const COLUMNS = ['day', 'event', 'source', 'campaign', 'ad', 'detail', 'device', 'product_id'];
 
@@ -81,8 +84,12 @@ class ShopStats
     {
         $this->safely(function () use ($order, $link, $userAgent) {
             $row = $this->link($link, $userAgent);
-            if ($row['source'] !== '' && ! $order->user->is_admin) {
-                $this->add(['event' => self::ORDER] + $row, (float) $order->price);
+            if ($row['source'] === '' || $order->user->is_admin) {
+                return;
+            }
+            $this->add(['event' => self::ORDER] + $row, amount: (float) $order->price);
+            foreach ($order->order_lines->groupBy('product_id') as $productId => $lines) {
+                $this->add(['event' => self::ORDERED_PRODUCT, 'product_id' => $productId] + $row, (int) $lines->sum('quantity'));
             }
         });
     }
@@ -106,7 +113,7 @@ class ShopStats
         return $row;
     }
 
-    private function add(array $row, float $amount = 0): void
+    private function add(array $row, int $total = 1, float $amount = 0): void
     {
         $row += ['day' => now(self::TIMEZONE)->toDateString(), 'product_id' => 0] + array_fill_keys(self::COLUMNS, '');
         // The details of a visit are the name of a site. For the other events they come from the list above.
@@ -116,8 +123,8 @@ class ShopStats
         }
 
         $amount = number_format($amount, 2, '.', '');
-        DB::transaction(fn () => DB::table('shop_stats')->upsert([$row + ['total' => 1, 'amount' => $amount]], self::COLUMNS,
-            ['total' => DB::raw('shop_stats.total + 1'), 'amount' => DB::raw("shop_stats.amount + $amount")]), 3);
+        DB::transaction(fn () => DB::table('shop_stats')->upsert([$row + ['total' => $total, 'amount' => $amount]], self::COLUMNS,
+            ['total' => DB::raw("shop_stats.total + $total"), 'amount' => DB::raw("shop_stats.amount + $amount")]), 3);
     }
 
     private function isFull(array $row): bool

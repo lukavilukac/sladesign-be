@@ -1,11 +1,10 @@
 import { useState } from 'react';
+import { router, useForm } from '@inertiajs/react';
+import InputError from '@/Components/InputError.jsx';
 import AdminLayout from '@/Layouts/AdminLayout.jsx';
 
 const number = value => Number(value).toLocaleString('sr-RS');
 const formatDay = day => day.split('-').reverse().join('. ') + '.';
-// Short and readable in an address: "Novogodišnje mašne!" becomes "novogodisnje-masne".
-const linkName = text => text.toLowerCase().replaceAll('đ', 'dj').normalize('NFD').replace(/\p{M}/gu, '')
-    .replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '');
 const daysBefore = (day, count) => new Date(Date.parse(day) - count * 86400000).toISOString().slice(0, 10);
 
 const detailNames = {
@@ -41,12 +40,22 @@ const Table = ({ label, columns, rows, empty = 'Nothing in this period yet.' }) 
                 <th key={name} scope="col" className={`py-2 pr-4 font-semibold text-gray-900 ${text ? '' : 'text-right'}`}>{name}</th>
             ))}</tr></thead>
             <tbody>{rows.map((row, index) => (
-                <tr key={index} className="border-t border-gray-200">{columns.map(({ name, text, value }) => (
-                    <td key={name} className={`py-2 pr-4 ${text ? 'break-words text-gray-900' : 'text-right tabular-nums text-gray-700'}`}>{text ? value(row) : number(value(row))}</td>
+                <tr key={index} className={row.nested ? '' : 'border-t border-gray-200'}>{columns.map(({ name, text, value }) => (
+                    <td key={name} className={`${row.nested ? 'pb-2' : 'py-2'} pr-4 ${text ? 'break-words text-gray-900' : 'text-right tabular-nums text-gray-700'}`}>{text ? value(row) : number(value(row))}</td>
                 ))}</tr>
             ))}</tbody>
         </table>
     </div>;
+
+// A row for every tag, and under it its places or its products.
+const underTags = (tags, name) => tags.flatMap(tag => [tag, ...tag[name].map(row => ({ ...row, nested: true }))]);
+
+const TagName = ({ row }) => row.nested
+    ? <span className="block pl-4 text-gray-600">{row.name}{row.ad && `, ad ${row.ad}`}</span>
+    : <>
+        <span className="font-semibold">{row.name || 'Without a tag'}</span>
+        {row.name && !row.saved && <span className="block text-gray-600">Not in your list of tags</span>}
+    </>;
 
 const VisitsChart = ({ days }) => {
     const [active, setActive] = useState(null);
@@ -74,7 +83,7 @@ const VisitsChart = ({ days }) => {
     );
 };
 
-const CopyRow = ({ label, text }) => {
+const CopyRow = ({ label, text, tag }) => {
     const [copied, setCopied] = useState(false);
     const copy = async () => {
         await navigator.clipboard.writeText(text);
@@ -86,29 +95,54 @@ const CopyRow = ({ label, text }) => {
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-gray-200 py-3 text-sm">
             <span className="w-40 flex-none font-medium text-gray-900">{label}</span>
             <code className="min-w-0 flex-1 basis-60 break-all text-gray-700">{text}</code>
-            <button type="button" aria-label={`Copy: ${label}`} onClick={copy} className="rounded bg-indigo-600 px-3 py-1.5 font-semibold text-white hover:bg-indigo-500">{copied ? 'Copied' : 'Copy'}</button>
+            <button type="button" aria-label={`Copy: ${label}${tag ? `, ${tag}` : ''}`} onClick={copy} className="rounded bg-indigo-600 px-3 py-1.5 font-semibold text-white hover:bg-indigo-500">{copied ? 'Copied' : 'Copy'}</button>
         </div>
     );
 };
 
-const InstagramLinks = ({ shopUrl }) => {
-    const [name, setName] = useState('');
-    const campaign = linkName(name) && `&utm_campaign=${encodeURIComponent(linkName(name))}`;
-    const link = place => `${shopUrl}/?utm_source=instagram&utm_medium=${place}`;
+const NewTag = () => {
+    const { data, setData, post, processing, errors, reset } = useForm({ name: '' });
+    const submit = event => {
+        event.preventDefault();
+        post(route('admin.analytics.tags.create'), { preserveScroll: true, onSuccess: () => reset() });
+    };
 
-    return <>
-        <label htmlFor="link-name" className="block text-sm font-medium text-gray-900">Name of the Story or post</label>
-        <input id="link-name" type="text" value={name} onChange={event => setName(event.target.value)} maxLength={60} autoComplete="off"
-            placeholder="novogodisnje-masne" aria-describedby="link-name-note" className="mt-1 w-full max-w-sm rounded border-gray-300 text-sm"/>
-        <p id="link-name-note" className="mb-4 mt-1 max-w-3xl text-sm text-gray-600">Give every Story its own name, then copy the link. Under “Results by link” you will see that name.</p>
-        {[['Story', 'story'], ['DM', 'dm'], ['Post', 'post']].map(([label, place]) => <CopyRow key={place} label={label} text={link(place) + campaign}/>)}
-        <CopyRow label="Profile link" text={link('bio')}/>
-        <CopyRow label="Ads" text="utm_source={{site_source_name}}&utm_medium=paid&utm_campaign={{campaign.id}}&utm_content={{ad.id}}"/>
-        <p className="text-sm text-gray-600">For ads, paste the text into the field “URL parameters” in Meta Ads Manager. Meta fills in the campaign and the ad by itself.</p>
-    </>;
+    return (
+        <form onSubmit={submit} className="mb-4">
+            <label htmlFor="tag" className="block text-sm font-medium text-gray-900">New tag</label>
+            <div className="mt-1 flex flex-wrap gap-2">
+                <input id="tag" type="text" value={data.name} onChange={event => setData('name', event.target.value)} maxLength={60} autoComplete="off"
+                    placeholder="novogodisnje-masne" className="w-full max-w-sm rounded border-gray-300 text-sm"/>
+                <button disabled={processing} className="rounded bg-indigo-600 px-3 py-2 text-sm font-semibold text-white hover:bg-indigo-500 disabled:opacity-50">Add tag</button>
+            </div>
+            <InputError role="alert" className="mt-2" message={errors.name}/>
+        </form>
+    );
 };
 
-export default function Analytics({ from, to, today, countedSince, totals, orders, days, sources, sites, links, products, details, shopUrl }) {
+const TagLinks = ({ tag: { id, name }, shopUrl, open }) => {
+    const remove = () => {
+        if (window.confirm(`Delete the tag "${name}"? Its links still open the shop and its results stay here, but its visitors are no longer asked for consent.`)) {
+            router.delete(route('admin.analytics.tags.delete', id), { preserveScroll: true });
+        }
+    };
+
+    return (
+        <details open={open} className="border-t border-gray-200 py-3 text-sm">
+            <summary className="cursor-pointer font-semibold text-gray-900">{name}</summary>
+            <div className="mt-3 sm:pl-4">
+                {[['Story', 'story'], ['Post', 'post'], ['Reel', 'reel'], ['DM', 'dm']].map(([label, place]) => (
+                    <CopyRow key={place} label={label} tag={name} text={`${shopUrl}/?utm_source=instagram&utm_medium=${place}&utm_campaign=${name}`}/>
+                ))}
+                <CopyRow label="Ads" tag={name} text={`utm_source={{site_source_name}}&utm_medium=paid&utm_campaign=${name}&utm_content={{ad.id}}`}/>
+                <button type="button" aria-label={`Delete tag: ${name}`} onClick={remove} className="mt-1 font-medium text-red-600 hover:text-red-900">Delete tag</button>
+            </div>
+        </details>
+    );
+};
+
+export default function Analytics({ from, to, today, countedSince, totals, orders, days, sources, sites, tags, savedTags, products, details, shopUrl }) {
+    const answers = Object.fromEntries((details.link_consent ?? []).map(({ detail, total }) => [detail, total]));
     const periods = [['Today', 0], ['7 days', 6], ['30 days', 29], ['90 days', 89]].map(([name, before]) => ({ name, from: daysBefore(today, before) }));
 
     return <AdminLayout>
@@ -162,18 +196,37 @@ export default function Analytics({ from, to, today, countedSince, totals, order
                 ]}/></div>}
             </Section>
 
-            <Section title="Results by link" note="An order belongs to a link only when it is made in the same visit, so a link can have brought more than you see here. Orders that fail later are not taken away.">
-                <Table label="Results by link" rows={links} empty="No visits from Instagram, Facebook or an ad in this period yet." columns={[
-                    { name: 'Link', text: true, value: row => <>
-                        <span className="font-medium">{row.campaign || row.source}</span>
-                        <span className="block text-gray-600">{[row.campaign && row.source, row.ad && `ad ${row.ad}`].filter(Boolean).join(', ')}</span>
-                    </> },
+            <Section title="Results by tag" note="An order belongs to a tag when it is made in the same visit, or in the same browser up to 30 days later if the visitor accepted that the shop remembers the link. So a tag can have brought more than you see here. Orders that fail later are not taken away.">
+                <Table label="Results by tag" rows={underTags(tags, 'places')} empty="No visits from Instagram, Facebook or an ad in this period yet." columns={[
+                    { name: 'Tag', text: true, value: row => <TagName row={row}/> },
                     { name: 'Visits', value: row => row.visits },
                     { name: 'Orders', value: row => row.orders }, // Before the steps, to be seen on a phone without scrolling
                     { name: 'Value, RSD', value: row => row.value },
                     { name: 'Added to cart', value: row => row.added },
                     { name: 'Checkout opened', value: row => row.checkouts }
                 ]}/>
+                {details.link_consent && <p className="mt-4 text-sm text-gray-600">Asked whether the shop may remember the link: {number(answers.yes ?? 0)} accepted, {number(answers.no ?? 0)} did not.</p>}
+            </Section>
+
+            <Section title="Products by tag" note="What the visitors of each tag added to the cart and ordered.">
+                <Table label="Products by tag" empty="Nothing was added to the cart from a link with a tag in this period yet." columns={[
+                    { name: 'Tag and product', text: true, value: row => <TagName row={row}/> },
+                    { name: 'Added to cart', value: row => row.added },
+                    { name: 'Ordered pieces', value: row => row.ordered }
+                ]} rows={underTags(tags.filter(tag => tag.products.length > 0).map(tag => ({
+                    ...tag, ordered: tag.products.reduce((sum, { ordered }) => sum + ordered, 0)
+                })), 'products')}/>
+            </Section>
+
+            <Section title="Tags and links for Instagram" note="Make one tag for one campaign and use it in the Story, the post and the Reel. Each place has its own link, so you see them both together and separately. Only visitors whose link has a tag from this list are asked whether the shop may remember the link.">
+                <NewTag/>
+                {savedTags.map((tag, index) => <TagLinks key={tag.id} tag={tag} shopUrl={shopUrl} open={index === 0}/>)}
+                <CopyRow label="Profile link" text={`${shopUrl}/?utm_source=instagram&utm_medium=bio`}/>
+                <ul className="max-w-3xl list-disc space-y-1 pl-5 text-sm text-gray-600">
+                    <li>For another page, open it in the shop and add the part from the question mark to its address.</li>
+                    <li>On an ordinary account a link in the caption of a post or a Reel cannot be tapped. Put it in your profile, where there is room for 5 links, or send it in a DM.</li>
+                    <li>For ads, paste the text into the field “URL parameters” in Meta Ads Manager. Meta fills in the network and the ad by itself.</li>
+                </ul>
             </Section>
 
             <Section title="Products">
@@ -195,10 +248,6 @@ export default function Analytics({ from, to, today, countedSince, totals, order
                     </Section>
                 ))}
             </div>
-
-            <Section title="Links for Instagram" note="Put each link in its own place, so that the visits can be told apart. For another page, open it in the shop and add the part from the question mark to its address.">
-                <InstagramLinks shopUrl={shopUrl}/>
-            </Section>
 
             <Section title="Do not count my visits" note="Open the first link once in every browser you use, also in the one inside the Instagram app. The second link turns counting on again.">
                 <CopyRow label="Do not count" text={`${shopUrl}/?brojanje=ne`}/>

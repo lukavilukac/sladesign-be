@@ -263,6 +263,14 @@ The storefront sends anonymous events to `POST /api/stats` and `shop_stats` keep
 daily totals: no visitor rows, identifiers or IP addresses. They are shown under Analytics
 in the admin; orders are read from the `orders` table. The name of the link that brought a
 customer comes with the order as `link`, but it is only added to the totals of that link
-(event `order`): neither the order nor its audit log remembers it. `SHOP_URL` is the address of the
-storefront: events are accepted only from it and from `sladesignshop.com`, and the links for
-Instagram are made from it, so set it when the shop moves to its final domain.
+(events `order` and `ordered_product`): neither the order nor its audit log remembers it.
+`SHOP_URL` is the address of the storefront: events are accepted only from it and from
+`sladesignshop.com`, and the links for Instagram are made from it, so set it when the shop moves
+to its final domain.
+
+A tag (`link_tags`) is the name of one campaign, the same in its links for a Story, a post, a Reel,
+a DM and an ad (`utm_campaign`). "Results by tag" and "Products by tag" are made from the totals
+under that name, so they stay when the tag is deleted. `GET /api/link-tags/{name}` tells the
+storefront whether a tag is in the list: only then it asks the visitor for consent to remember the
+link on their device, which Serbian law requires (Zakon o elektronskim komunikacijama, article 160).
+Of the answer only the daily totals are kept here (event `link_consent`).

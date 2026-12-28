@@ -428,7 +428,7 @@ test('order attempts can be filtered', async ({ page }) => {
     await expect(page.getByText('No attempts found.')).toBeVisible();
 });
 
-test('analytics shows what the shop has counted and gives the links for Instagram', async ({ page, request }) => {
+test('analytics shows what the shop has counted and what each tag brought', async ({ page, request }) => {
     const product = await (await request.get('/api/products/find-by-slug/masna')).json();
     const count = async data => expect((await request.post('/api/stats', {
         data: JSON.stringify(data),
@@ -442,16 +442,13 @@ test('analytics shows what the shop has counted and gives the links for Instagra
     await openAdmin(page, '/admin/orders');
     await page.getByRole('link', { name: 'Analytics' }).click();
     await expect(page.getByRole('table', { name: 'Where visits come from' }).getByRole('row', { name: 'Instagram ad 3 3' })).toBeVisible();
-    await expect(page.getByRole('table', { name: 'Results by link' }).getByRole('row', { name: '1200001 Instagram ad, ad 3400001 3 1 2.550 1 0' })).toBeVisible();
+    const rows = name => page.getByRole('table', { name }).getByRole('row');
+    await expect(rows('Results by tag').nth(1)).toHaveAccessibleName('1200001 Not in your list of tags 3 1 2.550 1 0');
+    await expect(rows('Results by tag').nth(2)).toHaveAccessibleName('Instagram ad, ad 3400001 3 1 2.550 1 0');
+    await expect(rows('Products by tag').nth(1)).toHaveAccessibleName('1200001 Not in your list of tags 1 1');
+    await expect(rows('Products by tag').nth(2)).toHaveAccessibleName('Masna 1 1');
     await expect(page.getByRole('table', { name: 'Products' }).getByRole('row', { name: /^Masna 1 1 \d+$/ })).toBeVisible();
     await expect(page.getByText('Button on a product card')).toBeVisible();
-    const link = place => page.getByText(`http://shop.example.invalid/?utm_source=instagram&utm_medium=${place}`, { exact: true });
-    await expect(link('story')).toBeVisible();
-    await page.getByLabel('Name of the Story or post').fill(' Novogodišnje mašne, Đurđa! ');
-    await expect(link('story&utm_campaign=novogodisnje-masne-djurdja')).toBeVisible();
-    await expect(link('bio')).toBeVisible();
-    await page.getByLabel('Name of the Story or post').fill('!');
-    await expect(link('story')).toBeVisible();
 
     await page.getByRole('navigation', { name: 'Period' }).getByRole('link', { name: 'Today' }).click();
     await expect(page.getByRole('link', { name: 'Today' })).toHaveAttribute('aria-current', 'page');
@@ -459,4 +456,43 @@ test('analytics shows what the shop has counted and gives the links for Instagra
     await page.getByLabel('To', { exact: true }).fill('2026-01-31');
     await page.getByRole('button', { name: 'Show' }).click();
     await expect(page.getByText('No visits in this period yet.')).toBeVisible();
+});
+
+test('a tag gives the links for a Story, a post, a Reel, a DM and an ad', async ({ page, request }) => {
+    const isValid = async name => (await (await request.get(`/api/link-tags/${name}`)).json()).valid;
+    const link = place => page.getByText(`http://shop.example.invalid/?utm_source=instagram&utm_medium=${place}`, { exact: true });
+    const add = async name => {
+        await page.getByLabel('New tag').fill(name);
+        await page.getByRole('button', { name: 'Add tag' }).click();
+    };
+    expect(await isValid('novogodisnje-masne-djurdja')).toBe(false);
+
+    await openAdmin(page, '/admin/analytics');
+    await add('!');
+    await expect(page.getByRole('alert')).toHaveText('Use letters or numbers in the tag.');
+    await add(' Novogodišnje mašne, Đurđa! ');
+    await expect(page.getByText('Tag novogodisnje-masne-djurdja added!')).toBeVisible();
+    await expect(page.getByRole('alert')).toHaveCount(0);
+    await expect(page.getByLabel('New tag')).toHaveValue('');
+    for (const place of ['story', 'post', 'reel', 'dm']) await expect(link(`${place}&utm_campaign=novogodisnje-masne-djurdja`)).toBeVisible();
+    await expect(page.getByText('utm_source={{site_source_name}}&utm_medium=paid&utm_campaign=novogodisnje-masne-djurdja&utm_content={{ad.id}}', { exact: true })).toBeVisible();
+    await expect(link('bio')).toBeVisible();
+    expect(await isValid('novogodisnje-masne-djurdja')).toBe(true);
+
+    await add('novogodišnje mašne đurđa');
+    await expect(page.getByRole('alert')).toHaveText('You already have this tag.');
+    await add('1200001'); // The name that an ad already uses
+    await expect(page.getByText('Tag 1200001 added!')).toBeVisible();
+    await expect(page.getByRole('table', { name: 'Results by tag' }).getByRole('row').nth(1)).toHaveAccessibleName('1200001 3 1 2.550 1 0');
+    await expect(link('reel&utm_campaign=1200001')).toBeVisible(); // The newest tag is open
+    await expect(link('reel&utm_campaign=novogodisnje-masne-djurdja')).toBeHidden();
+
+    page.once('dialog', dialog => dialog.dismiss());
+    await page.getByRole('button', { name: 'Delete tag: 1200001' }).click();
+    expect(await isValid('1200001')).toBe(true);
+    page.once('dialog', dialog => dialog.accept());
+    await page.getByRole('button', { name: 'Delete tag: 1200001' }).click();
+    await expect(page.getByText('Tag 1200001 deleted!')).toBeVisible();
+    await expect(page.getByRole('table', { name: 'Results by tag' }).getByRole('row').nth(1)).toHaveAccessibleName('1200001 Not in your list of tags 3 1 2.550 1 0');
+    expect(await isValid('1200001')).toBe(false);
 });

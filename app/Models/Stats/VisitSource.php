@@ -13,6 +13,7 @@ class VisitSource
         'instagram_bio' => 'Instagram profile link',
         'instagram_dm' => 'Instagram DM',
         'instagram_post' => 'Instagram post',
+        'instagram_reel' => 'Instagram Reel',
         'instagram' => 'Instagram, other',
         'facebook_ad' => 'Facebook ad',
         'facebook' => 'Facebook',
@@ -35,6 +36,7 @@ class VisitSource
                 strcasecmp($utmMedium, 'story') === 0 => 'instagram_story',
                 strcasecmp($utmMedium, 'dm') === 0 => 'instagram_dm',
                 strcasecmp($utmMedium, 'post') === 0 => 'instagram_post',
+                strcasecmp($utmMedium, 'reel') === 0 => 'instagram_reel',
                 // Instagram itself adds link_in_bio to a profile link without parameters.
                 strcasecmp($utmMedium, 'bio') === 0, $utmContent === 'link_in_bio' => 'instagram_bio',
                 default => 'instagram',

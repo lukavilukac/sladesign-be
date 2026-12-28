@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Models\Order\Order;
 use App\Models\OrderLine\OrderLine;
 use App\Models\Product\Product;
+use App\Models\Stats\LinkTag;
 use App\Models\Stats\ShopStats;
 use App\Models\Stats\VisitSource;
 use Illuminate\Database\Eloquent\Builder;
@@ -50,12 +51,37 @@ class AnalyticsController
             'sources' => $this->sources($stats),
             'sites' => $stats()->where('event', 'visit')->where('source', 'other')->where('detail', '!=', '')->groupBy('detail')
                 ->selectRaw('detail as name, sum(total) as visits')->orderByDesc('visits')->limit(10)->get(),
-            'links' => $this->links($stats),
+            'tags' => $this->tags($stats),
+            'savedTags' => LinkTag::latest('id')->get(['id', 'name']),
             'products' => $this->products($stats, $orders),
-            'details' => $stats()->whereIn('event', ['add_to_cart', 'view_cart', 'checkout_error'])->groupBy('event', 'detail')
+            'details' => $stats()->whereIn('event', ['add_to_cart', 'view_cart', 'checkout_error', 'link_consent'])->groupBy('event', 'detail')
                 ->selectRaw('event, detail, sum(total) as total')->orderByDesc('total')->get()->groupBy('event'),
             'shopUrl' => config('shop.url'),
         ]);
+    }
+
+    public function createTag(Request $request)
+    {
+        $request->validate(['name' => 'required|string'], [], ['name' => 'tag']);
+        $request->merge(['name' => LinkTag::nameFrom($request->input('name'))]);
+        $data = $request->validate(['name' => 'required|max:60|unique:link_tags'], [
+            'name.required' => 'Use letters or numbers in the tag.',
+            'name.unique' => 'You already have this tag.',
+        ], ['name' => 'tag']);
+
+        $tag = LinkTag::create($data);
+        session()->flash('message', "Tag $tag->name added!");
+
+        return back();
+    }
+
+    public function deleteTag($id)
+    {
+        $tag = LinkTag::findOrFail($id);
+        $tag->delete();
+        session()->flash('message', "Tag $tag->name deleted!");
+
+        return back();
     }
 
     private function sources(callable $stats): array
@@ -70,22 +96,39 @@ class AnalyticsController
     }
 
     /**
-     * What each link brought. For sources that need no link, like Google, the later steps are not known.
+     * What each tag brought, by the place of its link and by product. Links without a tag, like the one on the profile,
+     * are together under an empty name. For sources that need no link, like Google, the later steps are not known.
      */
-    private function links(callable $stats): array
+    private function tags(callable $stats): array
     {
         $total = fn (string $event) => "sum(case when event = '$event' then total else 0 end)";
+        $numbers = fn ($rows) => [
+            'visits' => (int) $rows->sum('visits'), 'orders' => (int) $rows->sum('orders'), 'value' => (float) $rows->sum('value'),
+            'added' => (int) $rows->sum('added'), 'checkouts' => (int) $rows->sum('checkouts'),
+        ];
 
-        return $stats()->where('source', '!=', '')->groupBy('source', 'campaign', 'ad')
-            ->selectRaw("source, campaign, ad, {$total('visit')} as visits, {$total('add_to_cart')} as added, {$total('begin_checkout')} as checkouts, "
+        $tags = $stats()->where('source', '!=', '')->groupBy('campaign', 'source', 'ad')
+            ->selectRaw("campaign, source, ad, {$total('visit')} as visits, {$total('add_to_cart')} as added, {$total('begin_checkout')} as checkouts, "
                 .$total(ShopStats::ORDER).' as orders, sum(amount) as value')
-            ->orderByDesc('orders')->orderByDesc('visits')->get()
+            ->orderByDesc('orders')->orderByDesc('visits')->limit(1000)->get()
             ->filter(fn ($row) => $row->campaign.$row->ad !== '' || $row->orders > 0 || ! in_array($row->source, ['google', 'direct', 'other']))
-            ->take(100)->map(fn ($row) => [
-                'source' => VisitSource::LABELS[$row->source] ?? $row->source, 'campaign' => $row->campaign, 'ad' => $row->ad,
-                'visits' => (int) $row->visits, 'added' => (int) $row->added, 'checkouts' => (int) $row->checkouts,
-                'orders' => (int) $row->orders, 'value' => (float) $row->value,
-            ])->values()->all();
+            ->groupBy('campaign')->map(fn ($places, $name) => ['name' => (string) $name] + $numbers($places) + [
+                'places' => $places->map(fn ($place) => ['name' => VisitSource::LABELS[$place->source] ?? $place->source, 'ad' => $place->ad] + $numbers(collect([$place])))->values(),
+            ])
+            ->sortBy([fn ($a, $b) => ($a['name'] === '') <=> ($b['name'] === ''), ['orders', 'desc'], ['visits', 'desc']])->take(100)->values();
+
+        $products = $stats()->whereIn('campaign', $tags->pluck('name')->filter())->where('product_id', '>', 0)->groupBy('campaign', 'product_id')
+            ->selectRaw("campaign, product_id, {$total('add_to_cart')} as added, {$total(ShopStats::ORDERED_PRODUCT)} as ordered")
+            ->orderByDesc('ordered')->orderByDesc('added')->get();
+        $names = Product::withTrashed()->whereKey($products->pluck('product_id')->unique())->pluck('name', 'id');
+        $saved = LinkTag::pluck('name')->flip();
+
+        return $tags->map(fn ($tag) => $tag + [
+            'saved' => $saved->has($tag['name']),
+            'products' => $products->whereStrict('campaign', $tag['name'])->map(fn ($row) => [
+                'name' => $names[$row->product_id] ?? '', 'added' => (int) $row->added, 'ordered' => (int) $row->ordered,
+            ])->values(),
+        ])->all();
     }
 
     private function products(callable $stats, Builder $orders): array

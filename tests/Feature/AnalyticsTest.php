@@ -6,6 +6,7 @@ use App\Models\Image\ProductImage\ProductImage;
 use App\Models\Order\Order;
 use App\Models\Order\OrderAttempt;
 use App\Models\Product\Product;
+use App\Models\Stats\LinkTag;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -72,6 +73,7 @@ class AnalyticsTest extends TestCase
             'bio, tagged by Instagram' => ['instagram_bio', '', ['utm_source' => 'ig', 'utm_medium' => 'social', 'utm_content' => 'link_in_bio']],
             'dm' => ['instagram_dm', '', $ig + ['utm_medium' => 'dm']],
             'post' => ['instagram_post', '', $ig + ['utm_medium' => 'post']],
+            'reel' => ['instagram_reel', '', $ig + ['utm_medium' => 'reel']],
             'Instagram without parameters' => ['instagram', '', ['referrer' => 'l.instagram.com']],
             'Instagram app without a referrer' => ['instagram', '', [], self::PHONE.' Instagram 300.0'],
             'Facebook' => ['facebook', '', ['referrer' => 'lm.facebook.com']],
@@ -144,7 +146,7 @@ class AnalyticsTest extends TestCase
         // The other events have their own limit, so they still have room for the name.
         $this->send(['event' => 'begin_checkout'] + self::STORY);
         $this->order(self::STORY)->assertCreated();
-        $this->assertSame(2, DB::table('shop_stats')->where('campaign', self::STORY['utm_campaign'])->count());
+        $this->assertSame(['begin_checkout', 'order', 'ordered_product'], DB::table('shop_stats')->where('campaign', self::STORY['utm_campaign'])->orderBy('id')->pluck('event')->all());
 
         DB::table('shop_stats')->insert(array_map(fn ($i) => ['day' => $day, 'event' => 'order', 'source' => 'other', 'campaign' => "c$i", 'total' => 1], range(1, 500)));
         $this->order(['utm_campaign' => 'new'] + self::STORY)->assertCreated();
@@ -160,16 +162,18 @@ class AnalyticsTest extends TestCase
         $this->send(['event' => 'begin_checkout'] + self::STORY);
         $this->send(['event' => 'checkout_error', 'detail' => 'server'] + self::STORY);
         $this->order(self::STORY)->assertCreated();
-        $this->order(self::STORY, ['order_lines' => [['product_id' => $this->product->id, 'quantity' => 3, 'price' => 100, 'modifier_ids' => []]], 'price' => 300])->assertCreated();
+        $line = ['product_id' => $this->product->id, 'quantity' => 1, 'price' => 100, 'modifier_ids' => []];
+        $this->order(self::STORY, ['order_lines' => [$line, ['quantity' => 2] + $line], 'price' => 300])->assertCreated();
 
         $rows = DB::table('shop_stats')->where('source', '!=', '')->orderBy('id')->get()
-            ->map(fn ($row) => [$row->event, $row->source, $row->campaign, (int) $row->total, (float) $row->amount])->all();
+            ->map(fn ($row) => [$row->event, $row->source, $row->campaign, (int) $row->product_id, (int) $row->total, (float) $row->amount])->all();
         $name = self::STORY['utm_campaign'];
         $this->assertSame([
-            ['visit', 'instagram_story', $name, 1, 0.0],
-            ['add_to_cart', 'instagram_story', $name, 1, 0.0],
-            ['begin_checkout', 'instagram_story', $name, 1, 0.0],
-            ['order', 'instagram_story', $name, 2, 400.0],
+            ['visit', 'instagram_story', $name, 0, 1, 0.0],
+            ['add_to_cart', 'instagram_story', $name, $this->product->id, 1, 0.0],
+            ['begin_checkout', 'instagram_story', $name, 0, 1, 0.0],
+            ['order', 'instagram_story', $name, 0, 2, 400.0],
+            ['ordered_product', 'instagram_story', $name, $this->product->id, 4, 0.0],
         ], $rows);
         $this->assertSame(3, DB::table('shop_stats')->where('source', '')->count());
         $this->assertSame(400.0, (float) Order::sum('price'));
@@ -181,7 +185,7 @@ class AnalyticsTest extends TestCase
         $this->order(self::STORY, $checkout)->assertStatus(201);
         $this->order(self::STORY, $checkout)->assertStatus(200);
         $this->order(['utm_campaign' => 'other'] + self::STORY, $checkout)->assertStatus(200); // The link does not make it a new order
-        $this->assertSame([1], DB::table('shop_stats')->where('event', 'order')->pluck('total')->map(fn ($total) => (int) $total)->all());
+        $this->assertSame(['order' => 1, 'ordered_product' => 1], DB::table('shop_stats')->pluck('total', 'event')->map(fn ($total) => (int) $total)->all());
         $this->assertDatabaseCount('orders', 1);
     }
 
@@ -198,7 +202,7 @@ class AnalyticsTest extends TestCase
 
         $this->order([], [], self::PHONE.' Instagram 300.0')->assertCreated(); // A link without parameters, opened in the app
         $this->assertDatabaseHas('shop_stats', ['event' => 'order', 'source' => 'instagram', 'campaign' => '', 'total' => 1]);
-        $this->assertDatabaseCount('shop_stats', 1);
+        $this->assertDatabaseCount('shop_stats', 2); // Also its product
     }
 
     public function test_a_wrong_link_or_a_broken_table_does_not_stop_an_order(): void
@@ -206,7 +210,7 @@ class AnalyticsTest extends TestCase
         foreach (['text', ['utm_source' => ['x'], 'utm_campaign' => ['a' => 1]], ['utm_source' => 'instagram', 'utm_medium' => 'story', 'utm_campaign' => 'ana@example.com']] as $link) {
             $this->order($link)->assertCreated();
         }
-        $this->assertSame(['instagram_story', ''], array_values((array) DB::table('shop_stats')->sole(['source', 'campaign'])));
+        $this->assertSame(['instagram_story', ''], array_values((array) DB::table('shop_stats')->where('event', 'order')->sole(['source', 'campaign'])));
 
         Schema::drop('shop_stats');
         $this->order(self::STORY)->assertCreated()->assertJsonStructure(['order_number']);
@@ -226,6 +230,7 @@ class AnalyticsTest extends TestCase
     public function test_the_shop_cannot_send_an_order_as_an_event(): void
     {
         $this->send(['event' => 'order', 'amount' => 1000000] + self::STORY);
+        $this->send(['event' => 'ordered_product', 'product_id' => $this->product->id] + self::STORY);
         $this->assertDatabaseCount('shop_stats', 0);
     }
 
@@ -271,8 +276,7 @@ class AnalyticsTest extends TestCase
             ->has('days', 7)->where('days.0.visits', 0)->where('days.6', ['day' => '2026-12-28', 'visits' => 3])
             ->where('totals.visit', 3)
             ->where('sources.0', ['name' => 'Instagram ad', 'visits' => 2, 'phone' => 1])
-            ->has('links', 1)
-            ->where('links.0', ['source' => 'Instagram ad', 'campaign' => '120', 'ad' => '340', 'visits' => 2, 'added' => 0, 'checkouts' => 0, 'orders' => 0, 'value' => 0])
+            ->where('tags', [$this->tag('120', [2, 0, 0, 0, 0], ['Instagram ad' => [2, 0, 0, 0, 0]], ad: '340')])
             ->where('sites.0.name', 'blog.example')
             ->where('orders.count', 2)->where('orders.failed', 1)->where('orders.value', 200)
             ->where('products', [['id' => $this->product->id, 'name' => 'Masna', 'views' => 1, 'added' => 1, 'ordered' => 2]])
@@ -282,32 +286,108 @@ class AnalyticsTest extends TestCase
         $this->page('?from=2026-12-28&to=2026-12-01')->assertInertia(fn (Assert $page) => $page->has('days', 1));
     }
 
-    public function test_the_admin_sees_what_each_link_brought(): void
+    /**
+     * A row of the results. The numbers are visits, orders, their value, products added to the cart and opened checkouts.
+     */
+    private function tag(string $name, array $numbers, array $places, array $products = [], bool $saved = false, string $ad = ''): array
     {
-        $this->send(['event' => 'visit'] + self::STORY);
-        $this->send(['event' => 'visit'] + self::STORY, self::COMPUTER);
-        $this->send(['event' => 'add_to_cart', 'detail' => 'card', 'product_id' => $this->product->id] + self::STORY);
-        $this->send(['event' => 'begin_checkout'] + self::STORY);
-        $this->order(self::STORY)->assertCreated();
-        foreach (range(1, 3) as $i) {
+        $named = fn (array $numbers) => array_combine(['visits', 'orders', 'value', 'added', 'checkouts'], $numbers);
+
+        return ['name' => $name] + $named($numbers) + [
+            'places' => array_map(fn ($place, $numbers) => ['name' => $place, 'ad' => $ad] + $named($numbers), array_keys($places), $places),
+            'saved' => $saved, 'products' => $products,
+        ];
+    }
+
+    public function test_the_admin_sees_what_each_tag_brought_by_place_and_by_product(): void
+    {
+        $other = Product::create(['name' => 'Traka', 'slug' => 'traka', 'description' => 'Test', 'price' => 50, 'product_image_id' => $this->product->product_image_id]);
+        LinkTag::create(['name' => 'novogodisnje-masne']);
+        LinkTag::create(['name' => 'nekoriscen']);
+        $tag = ['utm_source' => 'instagram', 'utm_campaign' => 'novogodisnje-masne'];
+        $add = ['event' => 'add_to_cart', 'detail' => 'card'];
+
+        // The same tag in three places
+        $this->send(['event' => 'visit', 'utm_medium' => 'story'] + $tag);
+        $this->send(['event' => 'visit', 'utm_medium' => 'story'] + $tag, self::COMPUTER);
+        $this->send(['event' => 'visit', 'utm_medium' => 'post'] + $tag);
+        $this->send(['event' => 'visit', 'utm_medium' => 'reel'] + $tag);
+        $this->send($add + ['product_id' => $this->product->id, 'utm_medium' => 'story'] + $tag);
+        $this->send($add + ['product_id' => $other->id, 'utm_medium' => 'story'] + $tag);
+        $this->send($add + ['product_id' => $other->id, 'utm_medium' => 'reel'] + $tag);
+        $this->send(['event' => 'begin_checkout', 'utm_medium' => 'reel'] + $tag);
+        $this->order(['utm_medium' => 'reel'] + $tag, ['price' => 200, 'order_lines' => [['product_id' => $this->product->id, 'quantity' => 2, 'price' => 100, 'modifier_ids' => []]]])->assertCreated();
+        // A name that is not a saved tag, and links without a name
+        foreach (range(1, 5) as $i) {
             $this->send(['event' => 'visit', 'utm_campaign' => 'snizenje'] + self::STORY);
         }
-        $this->send(['event' => 'visit', 'utm_source' => 'instagram', 'utm_medium' => 'bio']);
+        foreach (range(1, 6) as $i) {
+            $this->send(['event' => 'visit', 'utm_source' => 'instagram', 'utm_medium' => 'bio']);
+        }
         $this->send(['event' => 'visit', 'referrer' => 'www.google.com']);
         $this->send(['event' => 'visit', 'referrer' => 'blog.example']);
         $this->send(['event' => 'visit', 'utm_source' => 'tiktok']);
-        $this->send(['event' => 'add_to_cart', 'detail' => 'card', 'product_id' => $this->product->id, 'utm_source' => 'tiktok']);
+        $this->send($add + ['product_id' => $this->product->id, 'utm_source' => 'tiktok']);
         $this->send(['event' => 'visit']);
+        $other->delete(); // Still named in the results
 
-        $row = fn (string $source, string $campaign, int ...$numbers) => ['source' => $source, 'campaign' => $campaign, 'ad' => '']
-            + array_combine(['visits', 'added', 'checkouts', 'orders', 'value'], $numbers);
         $this->page()->assertInertia(fn (Assert $page) => $page
-            ->where('links', [
-                $row('Instagram Story', self::STORY['utm_campaign'], 2, 1, 1, 1, 100),
-                $row('Instagram Story', 'snizenje', 3, 0, 0, 0, 0),
-                $row('Instagram profile link', '', 1, 0, 0, 0, 0),
+            ->where('tags', [
+                $this->tag('novogodisnje-masne', [4, 1, 200, 3, 1], [
+                    'Instagram Reel' => [1, 1, 200, 1, 1], 'Instagram Story' => [2, 0, 0, 2, 0], 'Instagram post' => [1, 0, 0, 0, 0],
+                ], [['name' => 'Masna', 'added' => 1, 'ordered' => 2], ['name' => 'Traka', 'added' => 2, 'ordered' => 0]], saved: true),
+                $this->tag('snizenje', [5, 0, 0, 0, 0], ['Instagram Story' => [5, 0, 0, 0, 0]]),
+                $this->tag('', [6, 0, 0, 0, 0], ['Instagram profile link' => [6, 0, 0, 0, 0]]),
             ])
-            ->where('totals.visit', 10)->where('totals.add_to_cart', 2)->where('orders.count', 1)
+            ->where('savedTags', fn ($tags) => $tags->pluck('name')->all() === ['nekoriscen', 'novogodisnje-masne'])
+            ->where('totals.visit', 19)->where('totals.add_to_cart', 4)->where('orders.count', 1)
             ->where('sites', fn ($sites) => $sites->pluck('name')->sort()->values()->all() === ['blog.example', 'tiktok']));
+    }
+
+    public function test_the_admin_makes_and_deletes_a_tag_and_the_shop_checks_it(): void
+    {
+        $this->getJson('/api/link-tags/novogodisnje-masne-djurdja')->assertOk()->assertExactJson(['valid' => false]);
+        $this->actingAs(User::factory()->admin()->create())->from('/admin/analytics?from=2026-12-01&to=2026-12-28');
+
+        $this->post('/admin/analytics/tags', ['name' => ' Novogodišnje mašne, Đurđa! '])->assertRedirect('/admin/analytics?from=2026-12-01&to=2026-12-28')->assertSessionHasNoErrors();
+        $tag = LinkTag::sole();
+        $this->assertSame('novogodisnje-masne-djurdja', $tag->name);
+        $this->getJson('/api/link-tags/novogodisnje-masne-djurdja')->assertExactJson(['valid' => true]);
+
+        foreach (['', '!', ['a'], 'Novogodišnje mašne Đurđa', str_repeat('đ', 60)] as $wrong) {
+            $this->post('/admin/analytics/tags', ['name' => $wrong])->assertSessionHasErrors('name');
+        }
+        $this->assertDatabaseCount('link_tags', 1);
+
+        $this->send(['event' => 'visit', 'utm_campaign' => $tag->name] + self::STORY);
+        $this->delete("/admin/analytics/tags/$tag->id")->assertRedirect('/admin/analytics?from=2026-12-01&to=2026-12-28');
+        $this->delete("/admin/analytics/tags/$tag->id")->assertNotFound();
+        $this->getJson("/api/link-tags/$tag->name")->assertExactJson(['valid' => false]);
+        $this->assertDatabaseHas('shop_stats', ['campaign' => $tag->name, 'total' => 1]); // The results stay
+    }
+
+    public function test_only_an_admin_can_change_the_tags(): void
+    {
+        $tag = LinkTag::create(['name' => 'novogodisnje-masne']);
+        foreach ([null, User::factory()->create()] as $user) {
+            if ($user) {
+                $this->actingAs($user);
+            }
+            $this->post('/admin/analytics/tags', ['name' => 'drugi'])->assertRedirect('/login');
+            $this->delete("/admin/analytics/tags/$tag->id")->assertRedirect('/login');
+        }
+        $this->assertSame(['novogodisnje-masne'], LinkTag::pluck('name')->all());
+    }
+
+    public function test_the_answers_to_the_question_about_the_link_are_counted_without_the_link(): void
+    {
+        $this->send(['event' => 'link_consent', 'detail' => 'yes'] + self::STORY);
+        $this->send(['event' => 'link_consent', 'detail' => 'yes'] + self::STORY);
+        $this->send(['event' => 'link_consent', 'detail' => 'no'] + self::STORY);
+        $this->send(['event' => 'link_consent', 'detail' => 'maybe'] + self::STORY);
+        $this->assertSame(0, DB::table('shop_stats')->where('campaign', '!=', '')->orWhere('source', '!=', '')->count());
+        $this->page()->assertInertia(fn (Assert $page) => $page
+            ->where('details.link_consent', fn ($answers) => $answers->pluck('total', 'detail')->map(fn ($total) => (int) $total)->all() === ['yes' => 2, 'no' => 1])
+            ->where('tags', []));
     }
 }

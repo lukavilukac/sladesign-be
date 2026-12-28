@@ -80,7 +80,12 @@ Route::middleware(['web', 'auth', 'admin'])->prefix('admin')->name('admin.')->gr
         Route::patch('{orderId}/tracking-number', [\App\Http\Controllers\Admin\OrderController::class, 'updateTrackingNumber'])->name('update-tracking-number')->middleware(\App\Http\Middleware\TrackOrderChange::class);
         Route::patch('{orderId}/pickup-ready', [\App\Http\Controllers\Admin\OrderController::class, 'updatePickupReady'])->name('update-pickup-ready')->middleware(\App\Http\Middleware\TrackOrderChange::class);
     });
-    Route::get('analytics', [\App\Http\Controllers\Admin\AnalyticsController::class, 'index'])->name('analytics');
+    //analytics
+    Route::prefix('analytics')->name('analytics.')->group(function () {
+        Route::get('', [\App\Http\Controllers\Admin\AnalyticsController::class, 'index'])->name('index');
+        Route::post('tags', [\App\Http\Controllers\Admin\AnalyticsController::class, 'createTag'])->name('tags.create');
+        Route::delete('tags/{id}', [\App\Http\Controllers\Admin\AnalyticsController::class, 'deleteTag'])->name('tags.delete');
+    });
     Route::get('table-orders', [\App\Http\Controllers\Admin\OrderController::class, 'tableOrders'])->name('tableOrders');
 });
 

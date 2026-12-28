@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Models\Stats\LinkTag;
 use App\Models\Stats\ShopStats;
 use Illuminate\Http\Request;
 
@@ -21,5 +22,13 @@ class StatsController
         }
 
         return response()->noContent();
+    }
+
+    /**
+     * Only a visitor whose link has a tag from the admin is asked whether the shop may remember the link.
+     */
+    public function tag(string $name)
+    {
+        return response()->json(['valid' => LinkTag::where('name', $name)->exists()]);
     }
 }
