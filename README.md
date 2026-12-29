@@ -253,8 +253,9 @@ the colors: yellow and orange wait for the admin.
 
 `orders.due_date` is optional: the day when the order should be sent, delivered or picked up. The admin enters it in "Details" on the
 board or on the order page, for any order. It is shown on the board and in the table, in red when it has passed and the order is still
-Pending or In Progress. The customer does not see it and gets no email. On the board (in each column) and in the table the order
-that is due first is at the top; those without a due date come after, the oldest first.
+Pending or In Progress. The customer does not see it and gets no email. In each column of the board the order that is due
+first is at the top; those without a due date come after, the oldest first. The table has the same order within each status, and the
+statuses follow as Pending, In Progress, Cancellation requested, Sent, Paid, Canceled, Failed.
 
 ## Orders by date
 

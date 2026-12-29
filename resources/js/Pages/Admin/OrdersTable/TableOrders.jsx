@@ -6,7 +6,7 @@ import StatusDropdown from "@/Components/Core/StatusDropdown.jsx";
 import OrderPeriod from "@/Components/OrderPeriod.jsx";
 import {usePage} from "@inertiajs/react";
 import { orderAddress } from "@/orderAddress.js";
-import { isLate, orderStatuses } from "@/orderStatuses.js";
+import { compareStatus, isLate, orderStatuses } from "@/orderStatuses.js";
 
 const TableOrders = ({from, to, today, statuses}) => {
 
@@ -22,7 +22,8 @@ const TableOrders = ({from, to, today, statuses}) => {
                 const response = await axios.get(route('admin.orders.all'), {params: {from, to}});
                 // const json = await response.json();
                 const {orders, orderIds} = response.data.json;
-                setOrders(orderIds.map((id) => orders[id]).filter((order) => statuses.includes(Number(order.order_status_id))));
+                setOrders(orderIds.map((id) => orders[id]).filter((order) => statuses.includes(Number(order.order_status_id)))
+                    .sort(compareStatus)); // Within a status they stay sorted by the due date
             } catch (error) {
                 console.error('Error fetching data:', error);
             }

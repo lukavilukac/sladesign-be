@@ -13,6 +13,10 @@ export const orderStatuses = [
     {id: 5, name: 'Failed', color: 'border-red-600 bg-red-100 text-red-800'},
 ];
 
+// The rows of the table: first the orders with work to do, then the others as on the board.
+const tableOrder = [1, 2, CANCELLATION_REQUESTED, 3, 4, CANCELED, 5];
+export const compareStatus = (a, b) => tableOrder.indexOf(Number(a.order_status_id)) - tableOrder.indexOf(Number(b.order_status_id));
+
 export const findStatus = (id) => orderStatuses.find((status) => status.id === Number(id));
 
 // Late is only an order that is still in the shop.

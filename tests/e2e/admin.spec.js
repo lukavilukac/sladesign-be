@@ -512,6 +512,7 @@ test('the table shows the checked statuses, without a choice those that are not 
     await box('Cancellation requested').uncheck();
     await show.click();
     await expect(rows).toHaveCount(5); // Nothing checked is everything
+    await expect(rows).toContainText(['Licno Preuzima', 'Modal Preuzima', 'Test Kupac', 'Prati Posiljku', 'Modal Dostava']); // By status, then the oldest first
     await checked(['Pending', 'In Progress', 'Sent', 'Paid', 'Cancellation requested', 'Canceled', 'Failed']);
     await rows.filter({ hasText: 'Licno Preuzima' }).getByRole('button', { name: 'In Progress' }).click();
     await page.getByRole('menuitem', { name: 'Pending' }).click();
@@ -532,9 +533,16 @@ test('a due date is entered, shown and removed', async ({ page }) => {
         await expect(card.getByText(`Due ${date}`)).toHaveClass(color);
     }
 
+    const sent = page.locator('li').filter({ hasText: 'Modal Dostava' });
+    await sent.getByRole('button', { name: 'Details' }).click();
+    await dialog.getByLabel('Due Date').fill('2019-01-05');
+    await dialog.getByRole('button', { name: 'Save date' }).click();
+    await expect(sent.getByText('Due 2019-01-05')).toHaveClass(/text-gray-900/); // Sent, so not late
+
     await page.goto('/admin/table-orders?status=');
     await expect(row).toContainText('2020-01-05');
-    await expect(page.locator('tbody tr').first()).toContainText('Licno Preuzima'); // Due first, although an older order exists
+    // The status goes before the due date, the due date before the age
+    await expect(page.locator('tbody tr')).toContainText(['Licno Preuzima', 'Modal Preuzima', 'Modal Dostava', 'Test Kupac', 'Prati Posiljku']);
     await row.getByRole('link', { name: /View/ }).click();
     await expect(page.getByLabel('Due Date')).toHaveValue('2020-01-05');
     await page.getByLabel('Due Date').fill('');
@@ -542,8 +550,6 @@ test('a due date is entered, shown and removed', async ({ page }) => {
     await expect(page.getByText('Due date removed!')).toBeVisible();
     await expect(page.getByLabel('Due Date')).toHaveValue('');
     await expect(page.getByLabel('Order history').getByRole('row', { name: 'due_date "2020-01-05" null' })).toBeVisible();
-    await page.goto('/admin/table-orders?status=');
-    await expect(page.locator('tbody tr').first()).toContainText('Test Kupac');
 });
 
 test('an image in use and a file that is not an image are rejected', async ({ page }) => {
