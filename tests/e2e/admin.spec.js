@@ -506,3 +506,42 @@ test('a tag gives the links for a Story, a post, a Reel, a DM and an ad', async 
     await expect(page.getByRole('table', { name: 'Results by tag' }).getByRole('row').nth(1)).toHaveAccessibleName('1200001 Not in your list of tags 3 1 2.550 1 0');
     expect(await isValid('1200001')).toBe(false);
 });
+
+test('a visitor who accepted is shown with the history and deleted, only the numbers stay', async ({ page, request }) => {
+    const product = await (await request.get('/api/products/find-by-slug/masna')).json();
+    const visitor = 'a3f9c1d2-0000-4000-8000-000000000001';
+    const story = { utm_source: 'instagram', utm_medium: 'story', utm_campaign: '1200001', visitor };
+    for (const event of [
+        { event: 'link_consent', detail: 'yes', product_id: product.id },
+        { event: 'add_to_cart', product_id: product.id, detail: 'product' },
+        { event: 'checkout_error', detail: 'server' }
+    ]) expect((await request.post('/api/stats', {
+        data: JSON.stringify({ ...event, ...story }),
+        headers: { 'Content-Type': 'text/plain', Origin: 'http://shop.example.invalid', 'User-Agent': 'Mozilla/5.0 (iPhone) Mobile' }
+    })).status()).toBe(204);
+
+    await openAdmin(page, '/admin/analytics');
+    await page.getByRole('table', { name: 'Results by tag' }).getByRole('link', { name: '1200001' }).click();
+    await expect(page.getByText('No visitors found.')).toBeVisible(); // Nobody who accepted has ordered yet
+    await expect(page.getByLabel('Tag')).toHaveValue('1200001');
+    await page.getByLabel('Show').selectOption('left');
+    await page.getByRole('button', { name: 'Filter' }).click();
+    const row = page.getByRole('table', { name: 'Visitors', exact: true }).getByRole('row').nth(1);
+    await expect(row).toHaveAccessibleName(/^#A3F9C1 Instagram Story ?1200001 None .+ 1 1$/);
+
+    await row.getByRole('link', { name: '#A3F9C1' }).click();
+    const steps = page.getByRole('table', { name: 'History' }).getByRole('row');
+    await expect(steps.getByRole('cell').nth(1)).toHaveText('Came by: Instagram Story, tag 1200001');
+    await expect(steps.nth(2)).toContainText('Opened the product Masna');
+    await expect(steps.nth(3)).toContainText('Added to cart Masna');
+    await expect(steps.nth(4)).toContainText('The order was not sent: error on the server');
+
+    page.once('dialog', dialog => dialog.dismiss());
+    await page.getByRole('button', { name: 'Delete history' }).click();
+    await expect(steps).toHaveCount(5);
+    page.once('dialog', dialog => dialog.accept());
+    await page.getByRole('button', { name: 'Delete history' }).click();
+    await expect(page.getByText('History of visitor #A3F9C1 deleted!')).toBeVisible();
+    await expect(page.getByText('No visitors found.')).toBeVisible();
+    await expect(page.getByRole('table', { name: 'All visitors together' }).getByRole('row').nth(1)).toHaveAccessibleName(/Instagram Story ?1200001 1 0 1 1 -$/);
+});

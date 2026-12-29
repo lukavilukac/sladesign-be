@@ -13,6 +13,7 @@ import {
     ShoppingCartIcon,
     SwatchIcon,
     TrashIcon,
+    UsersIcon,
     VideoCameraIcon,
     XMarkIcon,
 } from '@heroicons/react/24/outline';
@@ -22,6 +23,7 @@ const getNavigation = (isAdmin) => [
     { name: 'Order Attempts', uri: '/admin/order-attempts', href: '/admin/order-attempts', icon: DocumentTextIcon, current: false },
     { name: 'Table Orders ', uri: '/admin/table-orders',  href: route('admin.tableOrders'), icon: ShoppingCartIcon, current: false },
     { name: 'Analytics', uri: '/admin/analytics', href: '/admin/analytics', icon: ChartBarIcon, current: false },
+    { name: 'Visitors', uri: '/admin/visitors', href: '/admin/visitors', icon: UsersIcon, current: false },
     { name: 'Products', uri: '/admin/products',  href: route('admin.products.index'), icon: ServerIcon, current: false },
     { name: 'Deleted Products', uri: '/admin/deleted-products', href: route('admin.products.deleted'), icon: TrashIcon, current: false },
     { name: 'Categories', uri: '/admin/categories', href: route('admin.categories.index'), icon: ServerStackIcon, current: false },

@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Models\Order\Order;
 use App\Models\Order\OrderPricing;
 use App\Models\Order\OrderService;
+use App\Models\Stats\VisitorEvent;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Carbon;
@@ -34,9 +35,27 @@ class OrderController
         return Inertia::render('Admin/Orders/Order', [
             'order' => $order,
             'shippingPrice' => OrderPricing::shippingPrice($order),
+            'visitor' => $this->visitor($order),
             'attempts' => \App\Models\Order\OrderAttempt::where('order_id', $order->id)
                 ->get(['id', 'status', 'created_at']),
         ]);
+    }
+
+    /**
+     * How the customer found the shop, known only for one who agreed to be followed.
+     */
+    private function visitor(Order $order): ?array
+    {
+        $event = VisitorEvent::where('order_id', $order->id)->with('visitor')->first();
+
+        return $event ? [
+            'id' => $event->visitor_id,
+            'label' => $event->visitor->label(),
+            'place' => $event->place(),
+            'tag' => $event->campaign,
+            'since' => $event->visitor->created_at,
+            'visits' => VisitorEvent::where('visitor_id', $event->visitor_id)->where('event', 'visit')->where('id', '<', $event->id)->count(),
+        ] : null;
     }
 
     public function tableOrders()

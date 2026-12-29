@@ -86,6 +86,12 @@ Route::middleware(['web', 'auth', 'admin'])->prefix('admin')->name('admin.')->gr
         Route::post('tags', [\App\Http\Controllers\Admin\AnalyticsController::class, 'createTag'])->name('tags.create');
         Route::delete('tags/{id}', [\App\Http\Controllers\Admin\AnalyticsController::class, 'deleteTag'])->name('tags.delete');
     });
+    //visitors
+    Route::prefix('visitors')->name('visitors.')->group(function () {
+        Route::get('', [\App\Http\Controllers\Admin\VisitorController::class, 'index'])->name('index');
+        Route::get('{visitor}', [\App\Http\Controllers\Admin\VisitorController::class, 'show'])->name('show');
+        Route::delete('{visitor}', [\App\Http\Controllers\Admin\VisitorController::class, 'delete'])->name('delete');
+    });
     Route::get('table-orders', [\App\Http\Controllers\Admin\OrderController::class, 'tableOrders'])->name('tableOrders');
 });
 

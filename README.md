@@ -259,10 +259,10 @@ Run `down -v` before repeating them: the tests expect an empty catalog.
 
 ## Shop statistics
 
-The storefront sends anonymous events to `POST /api/stats` and `shop_stats` keeps only
+The storefront sends events to `POST /api/stats` and `shop_stats` keeps only
 daily totals: no visitor rows, identifiers or IP addresses. They are shown under Analytics
 in the admin; orders are read from the `orders` table. The name of the link that brought a
-customer comes with the order as `link`, but it is only added to the totals of that link
+customer comes with the order as `link` and is added to the totals of that link
 (events `order` and `ordered_product`): neither the order nor its audit log remembers it.
 `SHOP_URL` is the address of the storefront: events are accepted only from it and from
 `sladesignshop.com`, and the links for Instagram are made from it, so set it when the shop moves
@@ -271,6 +271,20 @@ to its final domain.
 A tag (`link_tags`) is the name of one campaign, the same in its links for a Story, a post, a Reel,
 a DM and an ad (`utm_campaign`), which can open the home page, a category or a product. "Results by tag" and "Products by tag" are made from the totals
 under that name, so they stay when the tag is deleted. `GET /api/link-tags/{name}` tells the
-storefront whether a tag is in the list: only then it asks the visitor for consent to remember the
-link on their device, which Serbian law requires (Zakon o elektronskim komunikacijama, article 160).
-Of the answer only the daily totals are kept here (event `link_consent`).
+storefront whether a tag is in the list: only then it asks the visitor for consent to follow the
+visits, which Serbian law requires (Zakon o elektronskim komunikacijama, article 160, and Zakon o zaštiti
+podataka o ličnosti, article 15). The daily totals of the answers are the event `link_consent`.
+
+## Visitors
+
+Only after a yes the storefront sends a random UUID (`visitor`) with its events and with the order. `visitors` and
+`visitor_events` then keep what that browser did in the shop and which orders it made, shown under Visitors and on
+the order page in the admin. This is personal data, because the order has a name and an address. The connection with
+the order is only in `visitor_events`: do not copy it to `orders` or to the audit log, where it could not be deleted.
+
+When the visitor takes the consent back (`POST /api/visitors/forget`), when an admin deletes the history, and in any
+case after 12 months, the rows are deleted and only their numbers are added to `visitor_totals` (by month, place and
+tag). Rows of single visitors are not kept without the UUID: in a small shop they could be matched with an order.
+Old visitors are deleted by the traffic on `POST /api/stats`, at most once an hour, so no scheduler is needed.
+The question and the terms of use of the storefront promise all this: change them together, and ask for a new consent
+when more is collected.

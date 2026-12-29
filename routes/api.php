@@ -24,6 +24,8 @@ Route::middleware('api')->group(function () {
     // Has its own limit: with the common one, looking around the shop would use up the requests an order needs.
     Route::post('stats', [\App\Http\Controllers\Api\StatsController::class, 'count'])
         ->withoutMiddleware(\Illuminate\Routing\Middleware\ThrottleRequests::class.':api')->middleware('throttle:stats');
+    Route::post('visitors/forget', [\App\Http\Controllers\Api\StatsController::class, 'forget'])
+        ->withoutMiddleware(\Illuminate\Routing\Middleware\ThrottleRequests::class.':api')->middleware('throttle:stats');
     Route::get('link-tags/{name}', [\App\Http\Controllers\Api\StatsController::class, 'tag']);
 
     Route::get('categories', [\App\Http\Controllers\Api\CategoryController::class, 'all']);

@@ -28,9 +28,9 @@ class OrderController
         $order = $this->orderService->createOrder($data);
 
         // The link that brought the customer is not validated and not a part of the order, so it can neither refuse an order nor be saved with it.
-        // The shop leaves it out in a browser whose owner turned counting off.
+        // The same goes for the ID of a visitor who agreed to be followed. The shop leaves both out in a browser whose owner turned counting off.
         if ($order->wasRecentlyCreated && is_array($link = $request->input('link'))) {
-            $stats->countOrder($order, $link, (string) $request->userAgent());
+            $stats->countOrder($order, $link, (string) $request->userAgent(), $request->input('visitor'));
         }
 
         return response()->json(['order_number' => $order->order_number], $order->wasRecentlyCreated ? 201 : 200);

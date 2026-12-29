@@ -6,8 +6,9 @@ import PickupReady from "@/Components/PickupReady.jsx";
 import TrackingNumber from "@/Components/TrackingNumber.jsx";
 import React from "react";
 import { isPickup, orderAddress } from "@/orderAddress.js";
+import { formatDay } from "@/visitorFormat.js";
 
-const Order = ({order, shippingPrice, attempts = []}) => {
+const Order = ({order, shippingPrice, visitor, attempts = []}) => {
     const contact = order.shipping ?? order.user;
 
     return <AdminLayout>
@@ -62,6 +63,12 @@ const Order = ({order, shippingPrice, attempts = []}) => {
                     <div className="px-4 py-6 sm:grid sm:grid-cols-3 sm:gap-4 sm:px-6">
                         <dt className="text-sm font-medium text-gray-900">Created At</dt>
                         <dd className="mt-1 text-sm leading-6 text-gray-700 sm:col-span-2 sm:mt-0">{order.created_at.split('T')[0]}</dd>
+                    </div>
+                    <div className="px-4 py-6 sm:grid sm:grid-cols-3 sm:gap-4 sm:px-6">
+                        <dt className="text-sm font-medium text-gray-900">Came By</dt>
+                        <dd className="mt-1 text-sm leading-6 text-gray-700 sm:col-span-2 sm:mt-0">{visitor ? <>
+                            {visitor.place || 'Direct or unknown'}{visitor.tag && `, tag ${visitor.tag}`}. Visits before the order: {visitor.visits}, the first on {formatDay(visitor.since)} <a className="block text-indigo-700" href={`/admin/visitors/${visitor.id}`}>History of visitor {visitor.label}</a>
+                        </> : 'Not known'}</dd>
                     </div>
                     <div className="px-4 py-6 sm:grid sm:grid-cols-3 sm:gap-4 sm:px-6">
                         <dt className="text-sm font-medium text-gray-900">Status</dt>

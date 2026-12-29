@@ -53,7 +53,9 @@ const underTags = (tags, name) => tags.flatMap(tag => [tag, ...tag[name].map(row
 const TagName = ({ row }) => row.nested
     ? <span className="block pl-4 text-gray-600">{row.name}{row.ad && `, ad ${row.ad}`}</span>
     : <>
-        <span className="font-semibold">{row.name || 'Without a tag'}</span>
+        {row.name
+            ? <a href={`/admin/visitors?tag=${encodeURIComponent(row.name)}&show=ordered`} className="font-semibold text-indigo-700">{row.name}</a>
+            : <span className="font-semibold">Without a tag</span>}
         {row.name && !row.saved && <span className="block text-gray-600">Not in your list of tags</span>}
     </>;
 
@@ -169,7 +171,7 @@ export default function Analytics({ from, to, today, countedSince, totals, order
                 <div>
                     <h1 className="text-xl font-semibold text-gray-900">Analytics</h1>
                     <p className="mt-1 text-sm text-gray-600">
-                        {countedSince ? `Visits are counted since ${formatDay(countedSince)}` : 'Nothing has been counted yet.'} Nothing is stored about a single visitor.
+                        {countedSince ? `Visits are counted since ${formatDay(countedSince)}` : 'Nothing has been counted yet.'} These are only totals; the visitors who accepted to be followed are under Visitors.
                     </p>
                 </div>
                 <div className="flex flex-wrap items-end gap-3 text-sm">
@@ -214,7 +216,7 @@ export default function Analytics({ from, to, today, countedSince, totals, order
                 ]}/></div>}
             </Section>
 
-            <Section title="Results by tag" note="An order belongs to a tag when it is made in the same visit, or in the same browser up to 30 days later if the visitor accepted that the shop remembers the link. So a tag can have brought more than you see here. Orders that fail later are not taken away.">
+            <Section title="Results by tag" note="An order belongs to a tag when it is made in the same visit, or in the same browser up to 30 days later if the visitor accepted that the shop follows the visits. Click a tag to see its orders and visitors who accepted. So a tag can have brought more than you see here. Orders that fail later are not taken away.">
                 <Table label="Results by tag" rows={underTags(tags, 'places')} empty="No visits from Instagram, Facebook or an ad in this period yet." columns={[
                     { name: 'Tag', text: true, value: row => <TagName row={row}/> },
                     { name: 'Visits', value: row => row.visits },
@@ -223,7 +225,7 @@ export default function Analytics({ from, to, today, countedSince, totals, order
                     { name: 'Added to cart', value: row => row.added },
                     { name: 'Checkout opened', value: row => row.checkouts }
                 ]}/>
-                {details.link_consent && <p className="mt-4 text-sm text-gray-600">Asked whether the shop may remember the link: {number(answers.yes ?? 0)} accepted, {number(answers.no ?? 0)} did not.</p>}
+                {details.link_consent && <p className="mt-4 text-sm text-gray-600">Asked whether the shop may follow their visits: {number(answers.yes ?? 0)} accepted, {number(answers.no ?? 0)} did not.</p>}
             </Section>
 
             <Section title="Products by tag" note="What the visitors of each tag added to the cart and ordered.">
@@ -236,7 +238,7 @@ export default function Analytics({ from, to, today, countedSince, totals, order
                 })), 'products')}/>
             </Section>
 
-            <Section title="Tags and links for Instagram" note="Make one tag for one campaign and use it in the Story, the post and the Reel. Each place has its own link, so you see them both together and separately. Only visitors whose link has a tag from this list are asked whether the shop may remember the link.">
+            <Section title="Tags and links for Instagram" note="Make one tag for one campaign and use it in the Story, the post and the Reel. Each place has its own link, so you see them both together and separately. Only visitors whose link has a tag from this list are asked whether the shop may follow their visits.">
                 <NewTag/>
                 <PageChoice pages={pages} value={linkPage} onChange={setLinkPage}/>
                 {savedTags.map((tag, index) => <TagLinks key={tag.id} tag={tag} pageUrl={pageUrl} open={index === 0}/>)}

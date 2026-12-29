@@ -6,11 +6,13 @@ use App\Models\Order\Order;
 use App\Models\Product\Product;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
 use Throwable;
 
 /**
  * Anonymous daily totals of what happens in the shop. The orders themselves are read from the orders table:
- * here is only how many of them, and of what value, each link brought.
+ * here is only how many of them, and of what value, each link brought. The same events of a visitor who agreed to it
+ * also go to the history of that visitor.
  */
 class ShopStats
 {
@@ -39,6 +41,8 @@ class ShopStats
 
     private const BOTS = '/bot|crawl|spider|slurp|preview|externalhit|headless|lighthouse|pagespeed|monitor/i';
 
+    public function __construct(private VisitorHistory $visitors) {}
+
     /**
      * Counts one event, or ignores it when it is not valid.
      */
@@ -52,9 +56,7 @@ class ShopStats
 
             $row = ['event' => $event];
             if ($event === 'visit') {
-                [$row['source'], $row['detail']] = VisitSource::find($this->text($data, 'utm_source'), $this->text($data, 'utm_medium'),
-                    $this->text($data, 'utm_content'), mb_strtolower($this->text($data, 'referrer')), $userAgent);
-                $row = $this->named($row, $data);
+                $row = $this->visit($data, $userAgent);
                 $row['device'] = preg_match('/Mobi|Android|iPhone|iPad/i', $userAgent) ? 'phone' : 'computer';
             } elseif (self::EVENTS[$event] !== []) {
                 $row['detail'] = $this->text($data, 'detail');
@@ -74,17 +76,32 @@ class ShopStats
             }
 
             $this->add($row);
+            if ($event !== 'link_consent') {
+                $this->remember($data, $row);
+            } elseif ($row['detail'] === 'yes' && ! $this->visitors->knows($data['visitor'] ?? null)) {
+                // The visit began before the answer, so it comes with it, and so does the product that is open.
+                $this->remember($data, $this->visit($data, $userAgent));
+                $product = filter_var($data['product_id'] ?? null, FILTER_VALIDATE_INT);
+                if ($product && Product::whereKey($product)->exists()) {
+                    $this->remember($data, ['event' => 'view_product', 'product_id' => $product]);
+                }
+            }
         });
     }
 
     /**
-     * Adds a new order to the totals of the link that brought the customer. The order itself does not remember the link.
+     * Adds a new order to the totals of the link that brought the customer. The order itself does not remember the link,
+     * but the history of a visitor who agreed to it remembers both.
      */
-    public function countOrder(Order $order, array $link, string $userAgent): void
+    public function countOrder(Order $order, array $link, string $userAgent, mixed $visitor = null): void
     {
-        $this->safely(function () use ($order, $link, $userAgent) {
+        $this->safely(function () use ($order, $link, $userAgent, $visitor) {
             $row = $this->link($link, $userAgent);
-            if ($row['source'] === '' || $order->user->is_admin) {
+            if ($order->user->is_admin) {
+                return;
+            }
+            $this->remember(['visitor' => $visitor], ['event' => self::ORDER, 'order_id' => $order->id] + $row);
+            if ($row['source'] === '') {
                 return;
             }
             $this->add(['event' => self::ORDER] + $row, amount: (float) $order->price);
@@ -92,6 +109,21 @@ class ShopStats
                 $this->add(['event' => self::ORDERED_PRODUCT, 'product_id' => $productId] + $row, (int) $lines->sum('quantity'));
             }
         });
+    }
+
+    private function remember(array $data, array $event): void
+    {
+        if (Str::isUuid($uuid = $data['visitor'] ?? null)) {
+            $this->visitors->record($uuid, $event);
+        }
+    }
+
+    private function visit(array $data, string $userAgent): array
+    {
+        [$source, $detail] = VisitSource::find($this->text($data, 'utm_source'), $this->text($data, 'utm_medium'),
+            $this->text($data, 'utm_content'), mb_strtolower($this->text($data, 'referrer')), $userAgent);
+
+        return $this->named(['event' => 'visit', 'source' => $source, 'detail' => $detail], $data);
     }
 
     /**
@@ -135,13 +167,14 @@ class ShopStats
 
     /**
      * The shop must work also when counting does not. Only logged: an error email for every visitor would be worse than a missing number.
+     * Without the message, because the one from the database contains the ID of the visitor.
      */
     private function safely(callable $count): void
     {
         try {
             $count();
         } catch (Throwable $exception) {
-            Log::warning('A shop event was not counted', ['exception' => $exception->getMessage()]);
+            Log::warning('A shop event was not counted', ['exception' => $exception::class, 'code' => $exception->getCode()]);
         }
     }
 
