@@ -195,8 +195,8 @@ export default function Analytics({ from, to, today, countedSince, totals, order
                 <Tile label="Product views" value={number(totals.view_product ?? 0)}/>
                 <Tile label="Added to cart" value={number(totals.add_to_cart ?? 0)}/>
                 <Tile label="Checkout opened" value={number(totals.begin_checkout ?? 0)}/>
-                <Tile label="Orders" value={number(orders.count)} note={orders.failed > 0 ? `${number(orders.failed)} failed` : undefined}/>
-                <Tile label="Value of orders" value={`${number(orders.value)} RSD`} note="Without delivery and failed orders"/>
+                <Tile label="Orders" value={number(orders.count)} note={orders.unsuccessful > 0 ? `${number(orders.unsuccessful)} canceled or failed` : undefined}/>
+                <Tile label="Value of orders" value={`${number(orders.value)} RSD`} note="Without delivery, canceled and failed orders"/>
                 <Tile label="Cart opened" value={number(totals.view_cart ?? 0)}/>
                 <Tile label="Errors at checkout" value={number(totals.checkout_error ?? 0)}/>
             </dl>

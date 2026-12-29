@@ -77,13 +77,13 @@ class OrderTrackingTest extends TestCase
 
     public function test_a_corrected_or_repeated_number_is_emailed_again_and_a_later_status_is_kept(): void
     {
-        $order = $this->order(['order_status_id' => Order::DONE]);
+        $order = $this->order(['order_status_id' => Order::PAID]);
         foreach (['PE123456789RS', 'PE987654321RS', 'PE987654321RS'] as $number) {
             $this->saveNumber($order, $number)->assertSessionHasNoErrors();
         }
 
         $this->assertSame('PE987654321RS', $order->fresh()->tracking_number);
-        $this->assertEquals(Order::DONE, $order->fresh()->order_status_id);
+        $this->assertEquals(Order::PAID, $order->fresh()->order_status_id);
         $this->assertSame(['PE123456789RS', 'PE987654321RS', 'PE987654321RS'],
             Mail::sent(OrderShipped::class)->map(fn ($mail) => $mail->order->tracking_number)->all());
     }

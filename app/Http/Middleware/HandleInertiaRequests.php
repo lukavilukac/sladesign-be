@@ -3,6 +3,7 @@
 namespace App\Http\Middleware;
 
 use Illuminate\Http\Request;
+use Illuminate\Support\Str;
 use Inertia\Middleware;
 use Tighten\Ziggy\Ziggy;
 
@@ -40,6 +41,8 @@ class HandleInertiaRequests extends Middleware
                 ]);
             },
             'flash' => [
+                // Inertia keeps a prop that is equal to the last one, and the pages load their data again only when flash is new.
+                'id' => fn () => (string) Str::uuid(),
                 'message' => fn () => $request->session()->get('message'),
                 'error' => fn () => $request->session()->get('error'),
             ],

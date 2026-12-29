@@ -47,6 +47,10 @@ const OrderModalContent = ({setOpenModal, order, address}) => {
                         <dt className="text-sm font-medium leading-6 text-gray-900"><CalendarIcon className={'h-6 w-6'}/> Created At</dt>
                         <dd className="mt-1 text-sm leading-6 text-gray-700 sm:col-span-2 sm:mt-0">{order.created_at.split('T')[0]}</dd>
                     </div>
+                    {order.cancellation_reason && <div className="bg-white px-4 py-6 sm:grid sm:grid-cols-3 sm:gap-4 sm:px-3">
+                        <dt className="text-sm font-medium leading-6 text-gray-900">Cancellation Reason</dt>
+                        <dd className="mt-1 whitespace-pre-line break-words text-sm leading-6 text-red-700 sm:col-span-2 sm:mt-0">{order.cancellation_reason}</dd>
+                    </div>}
                     {!isPickup(order) && <div className="bg-white px-4 py-6 sm:grid sm:grid-cols-3 sm:gap-4 sm:px-3">
                         <dt className="text-sm font-medium leading-6 text-gray-900"><label htmlFor="tracking_number">Tracking Number</label></dt>
                         <dd className="mt-1 text-sm leading-6 text-gray-700 sm:col-span-2 sm:mt-0"><TrackingNumber order={order}/></dd>

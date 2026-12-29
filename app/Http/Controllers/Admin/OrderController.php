@@ -7,7 +7,6 @@ use App\Models\Order\OrderPricing;
 use App\Models\Order\OrderService;
 use App\Models\Stats\VisitorEvent;
 use Illuminate\Http\Request;
-use Illuminate\Support\Arr;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Redirect;
 use Illuminate\Validation\Rule;
@@ -84,16 +83,17 @@ class OrderController
     {
         $data = $request->validate([
             'order_status_id' => 'required|integer|exists:order_statuses,id',
-            'redirectRoute' => 'nullable'
+            'cancellation_reason' => ['exclude_unless:order_status_id,'.Order::CANCELLATION_REQUESTED, 'required', 'string', 'max:500'],
+        ], [
+            'cancellation_reason.required' => 'Enter the reason. If the customer gave none, write that.',
         ]);
 
-        $order = $this->orderService->updateOrder($orderId, Arr::only($data, ['order_status_id']));
+        $order = $this->orderService->updateStatus($orderId, (int) $data['order_status_id'], $data['cancellation_reason'] ?? null);
 
         session()->flash('message', 'Order '.$order->order_number.' updated!');
 
-        $redirectUrl = data_get($data, 'redirectRoute', 'admin.orders.index');
-
-        return to_route($redirectUrl);
+        // The order list, the table or the order page
+        return redirect()->back(fallback: route('admin.orders.show', $orderId));
     }
 
     public function updateTrackingNumber(Request $request, $orderId)

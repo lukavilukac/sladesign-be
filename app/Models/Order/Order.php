@@ -12,8 +12,12 @@ class Order extends Model
     const PENDING = 1;
     const IN_PROGRESS = 2;
     const SENT = 3;
-    const DONE = 4;
-    const FAILED = 5;
+    const PAID = 4; // Finished: the customer has the order and the shop has the money
+    const FAILED = 5; // The customer did not take the package
+    const CANCELLATION_REQUESTED = 6; // The customer wants to cancel and it is not settled yet
+    const CANCELED = 7; // Settled: the shop has the package and the customer has the money
+
+    const UNSUCCESSFUL = [self::FAILED, self::CANCELED]; // Not in the value of the orders
 
     const DELIVERY = 'delivery';
     const PICKUP = 'pickup'; // In the shop, free. Such an order has no shipping record.
@@ -27,7 +31,7 @@ class Order extends Model
 
     protected $attributes = ['delivery_method' => self::DELIVERY];
 
-    protected $fillable = ['order_date', 'shipping_id', 'user_id', 'price', 'order_status_id', 'note', 'shipping_price', 'delivery_method', 'tracking_number', 'pickup_ready_at', 'pickup_ready_until', 'checkout_key'];
+    protected $fillable = ['order_date', 'shipping_id', 'user_id', 'price', 'order_status_id', 'note', 'shipping_price', 'delivery_method', 'tracking_number', 'pickup_ready_at', 'pickup_ready_until', 'cancellation_reason', 'checkout_key'];
 
     protected static function booted(): void
     {

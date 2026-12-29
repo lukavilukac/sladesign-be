@@ -80,7 +80,7 @@ class OrderNumberTest extends TestCase
             return true;
         });
 
-        $order->update(['order_status_id' => Order::DONE]);
+        $order->update(['order_status_id' => Order::PAID]);
         $this->assertSame($number, $order->fresh()->order_number);
     }
 

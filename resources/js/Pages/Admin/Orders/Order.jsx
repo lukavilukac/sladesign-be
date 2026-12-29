@@ -1,6 +1,5 @@
 import OrderHistory from '@/Components/OrderHistory.jsx';
 import AdminLayout from "@/Layouts/AdminLayout.jsx";
-import StatusBadge from "@/Components/Core/StatusBadge.jsx";
 import StatusDropdown from "@/Components/Core/StatusDropdown.jsx";
 import PickupReady from "@/Components/PickupReady.jsx";
 import TrackingNumber from "@/Components/TrackingNumber.jsx";
@@ -73,11 +72,13 @@ const Order = ({order, shippingPrice, visitor, attempts = []}) => {
                     <div className="px-4 py-6 sm:grid sm:grid-cols-3 sm:gap-4 sm:px-6">
                         <dt className="text-sm font-medium text-gray-900">Status</dt>
                         <dd className="mt-1 text-sm leading-6 text-gray-700 sm:col-span-2 sm:mt-0">
-                            <StatusDropdown orderId={order.id}>
-                                <StatusBadge status={order.order_status_id} />
-                            </StatusDropdown>
+                            <StatusDropdown order={order}/>
                         </dd>
                     </div>
+                    {order.cancellation_reason && <div className="px-4 py-6 sm:grid sm:grid-cols-3 sm:gap-4 sm:px-6">
+                        <dt className="text-sm font-medium text-gray-900">Cancellation Reason</dt>
+                        <dd className="mt-1 whitespace-pre-line break-words text-sm leading-6 text-red-700 sm:col-span-2 sm:mt-0">{order.cancellation_reason}</dd>
+                    </div>}
                     {!isPickup(order) && <div className="px-4 py-6 sm:grid sm:grid-cols-3 sm:gap-4 sm:px-6">
                         <dt className="text-sm font-medium text-gray-900"><label htmlFor="tracking_number">Tracking Number</label></dt>
                         <dd className="mt-1 text-sm leading-6 text-gray-700 sm:col-span-2 sm:mt-0"><TrackingNumber order={order}/></dd>

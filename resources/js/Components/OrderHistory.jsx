@@ -1,5 +1,7 @@
 import {useEffect, useState} from 'react';
 import axios from 'axios';
+import { usePage } from '@inertiajs/react';
+import { findStatus } from '@/orderStatuses.js';
 
 const labels = {
     request_received: 'Request received', validation_passed: 'Validation passed',
@@ -17,8 +19,7 @@ const mailNames = {
     OrderConfirmation: 'order confirmation', OrderShipped: 'tracking number',
     OrderReadyForPickup: 'pickup time', OrderToAdmin: 'new order',
 };
-const statusNames = {1: 'Pending', 2: 'In Progress', 3: 'Sent', 4: 'Done', 5: 'Failed'};
-const valueText = (key, value) => key === 'order_status_id' ? (statusNames[value] ?? value) : JSON.stringify(value ?? null);
+const valueText = (key, value) => key === 'order_status_id' ? (findStatus(value)?.name ?? value) : JSON.stringify(value ?? null);
 
 export function JsonDetails({title, value}) {
     return <details className="mt-3">
@@ -28,6 +29,7 @@ export function JsonDetails({title, value}) {
 }
 
 export default function OrderHistory({endpoint}) {
+    const { flash } = usePage().props; // New after every change on this page, so the history is loaded again
     const [page, setPage] = useState(1);
     const [type, setType] = useState('all');
     const [result, setResult] = useState(null);
@@ -43,7 +45,7 @@ export default function OrderHistory({endpoint}) {
             .catch((error) => { if (!axios.isCancel(error)) setError(true); })
             .finally(() => { if (!controller.signal.aborted) setLoading(false); });
         return () => controller.abort();
-    }, [endpoint, page, type, refresh]);
+    }, [endpoint, page, type, refresh, flash]);
 
     return <section className="mt-6 rounded-lg bg-white p-6 shadow-sm" aria-label="Order history">
         <div className="flex flex-wrap items-center justify-between gap-3">

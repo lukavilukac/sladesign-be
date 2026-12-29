@@ -265,7 +265,7 @@ class AnalyticsTest extends TestCase
         $this->send(['event' => 'view_product', 'product_id' => $this->product->id]);
         $this->send(['event' => 'add_to_cart', 'detail' => 'card', 'product_id' => $this->product->id]);
         $this->send(['event' => 'checkout_error', 'detail' => 'network']);
-        foreach ([[Order::PENDING, false], [Order::FAILED, false], [Order::PENDING, true]] as [$status, $isAdmin]) {
+        foreach ([[Order::CANCELLATION_REQUESTED, false], [Order::FAILED, false], [Order::CANCELED, false], [Order::PENDING, true]] as [$status, $isAdmin]) {
             $user = $isAdmin ? User::factory()->admin()->create() : User::factory()->create();
             $order = Order::create(['user_id' => $user->id, 'order_date' => now(), 'price' => 200, 'order_status_id' => $status]);
             $order->order_lines()->create(['product_id' => $this->product->id, 'quantity' => 2, 'price' => 100]);
@@ -280,7 +280,7 @@ class AnalyticsTest extends TestCase
             ->where('sources.0', ['name' => 'Instagram ad', 'visits' => 2, 'phone' => 1])
             ->where('tags', [$this->tag('120', [2, 0, 0, 0, 0], ['Instagram ad' => [2, 0, 0, 0, 0]], ad: '340')])
             ->where('sites.0.name', 'blog.example')
-            ->where('orders.count', 2)->where('orders.failed', 1)->where('orders.value', 200)
+            ->where('orders.count', 3)->where('orders.unsuccessful', 2)->where('orders.value', 200)
             ->where('products', [['id' => $this->product->id, 'name' => 'Masna', 'views' => 1, 'added' => 1, 'ordered' => 2]])
             ->where('details.checkout_error.0.detail', 'network'));
         $this->page()->assertInertia(fn (Assert $page) => $page->has('days', 30)->where('totals.visit', 4));

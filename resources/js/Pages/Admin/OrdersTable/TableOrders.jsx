@@ -1,7 +1,6 @@
 import AdminLayout from "@/Layouts/AdminLayout.jsx";
 import axios from "axios";
 import React, {useEffect, useState} from 'react';
-import StatusBadge from "@/Components/Core/StatusBadge.jsx";
 import StatusDropdown from "@/Components/Core/StatusDropdown.jsx";
 import {usePage} from "@inertiajs/react";
 import { orderAddress } from "@/orderAddress.js";
@@ -20,7 +19,6 @@ const TableOrders = () => {
                 const response = await axios.get(route('admin.orders.all'));
                 // const json = await response.json();
                 setOrders(response.data.json.orders);
-                setFetchOrdersFlag(false);
             } catch (error) {
                 console.error('Error fetching data:', error);
             }
@@ -117,10 +115,7 @@ const TableOrders = () => {
                                     <td>
                                         <div className="flex items-center">
                                             <div className="ml-4">
-                                                <StatusDropdown orderId={order.id}>
-                                                    <StatusBadge status={order.order_status_id} />
-                                                </StatusDropdown>
-
+                                                <StatusDropdown order={order}/>
                                             </div>
                                         </div>
                                     </td>

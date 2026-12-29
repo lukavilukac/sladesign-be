@@ -91,6 +91,6 @@ class UpgradeCompatibilityTest extends TestCase
         $this->actingAs(User::factory()->create(['is_admin' => 1]))
             ->getJson('/admin/orders/all')
             ->assertOk()
-            ->assertJsonCount(5, 'json.columnOrder');
+            ->assertJsonCount(7, 'json.columnOrder');
     }
 }

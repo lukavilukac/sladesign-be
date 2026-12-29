@@ -498,7 +498,7 @@ class OrderAuditTest extends TestCase
             }
         });
         $this->actingAs(User::factory()->admin()->create())
-            ->patchJson('/admin/orders/update-status/'.$order->id, ['order_status_id' => Order::DONE])
+            ->patchJson('/admin/orders/update-status/'.$order->id, ['order_status_id' => Order::PAID])
             ->assertStatus(500);
         $this->assertEquals(Order::PENDING, $order->fresh()->order_status_id);
         $this->assertSame(0, Activity::where('event', 'order.updated')->count());
@@ -527,7 +527,7 @@ class OrderAuditTest extends TestCase
         $attempt = OrderAttempt::first();
         $admin = User::factory()->admin()->create();
         $this->actingAs($admin);
-        app(OrderService::class)->updateOrder($order->id, ['order_status_id' => Order::DONE]);
+        app(OrderService::class)->updateOrder($order->id, ['order_status_id' => Order::PAID]);
         $order->order_lines->each->delete();
         app(OrderService::class)->deleteOrder($order->id);
         $admin->delete();
@@ -563,8 +563,8 @@ class OrderAuditTest extends TestCase
         $order = $this->createOrder();
         $this->actingAs(User::factory()->admin()->create());
         $this->patch('/admin/orders/update-status/'.$order->id, ['order_status_id' => 999])->assertRedirect();
-        $this->patch('/admin/orders/update-status/'.$order->id, ['order_status_id' => Order::DONE])->assertRedirect();
+        $this->patch('/admin/orders/update-status/'.$order->id, ['order_status_id' => Order::PAID])->assertRedirect();
         $this->assertSame(1, Activity::where('event', 'change_failed')->count());
-        $this->assertEquals(Order::DONE, $order->fresh()->order_status_id);
+        $this->assertEquals(Order::PAID, $order->fresh()->order_status_id);
     }
 }

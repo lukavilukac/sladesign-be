@@ -8,15 +8,11 @@ export default function Column({title, items, id}) {
             {
 
                 (provided) => {
-                    return <div className={`bg-gray-100 shadow-sm w-1/5`}>
-                        <div className="border-b border-gray-200 bg-indigo-600 px-4 py-5 sm:px-6">
-                            <div className="-ml-4 -mt-2 flex flex-wrap items-center justify-between sm:flex-nowrap">
-                                <div className="ml-4 mt-2">
-                                    <h3 className="text-base font-semibold leading-6 text-white">{title}</h3>
-                                </div>
-                            </div>
+                    return <div className="flex min-w-36 flex-1 flex-col bg-gray-100 shadow-sm">
+                        <div className="flex min-h-16 items-center border-b border-gray-200 bg-indigo-600 px-3 py-1.5">
+                            <h3 className="text-base font-semibold leading-6 text-white">{title}</h3>
                         </div>
-                        <ul style={{ minHeight: "100%" }} ref={provided.innerRef} {...provided.droppableProps} role="list" className="space-y-3 mt-4 pb-8 pl-8 pr-8">
+                        <ul ref={provided.innerRef} {...provided.droppableProps} role="list" className="flex-1 space-y-3 px-2 pt-4 pb-8">
                             {items.map((item, index) => (
                                 <Draggable key={item.id} draggableId={item.id} index={index}>
                                     {

@@ -229,6 +229,25 @@ tracking page of the Serbian post office and how to use it, and moves a pending 
 Saving a corrected or the same number emails it again; removing it sends nothing. If the email fails, the number stays
 saved and the page says so. The tracking page ignores a number in the link, so the customer has to enter it.
 
+## Order statuses
+
+| Status | Meaning |
+|---|---|
+| Pending | A new order |
+| In Progress | It is being made |
+| Sent | Set by the admin or by entering a tracking number |
+| Paid | Finished: the customer has the order and the shop has the money |
+| Cancellation requested | The customer wants to cancel and it is not settled yet |
+| Canceled | Settled: the shop has the package and the customer has the money, if it was paid |
+| Failed | The customer did not take the package |
+
+The admin changes the status on the board, in the table and on the order page, and any status can follow any other. "Cancellation
+requested" needs a reason, or a note that the customer did not give one. The reason is shown on the board, in "Details" and on the
+order page. It stays when the order is canceled; with any other status it is removed and is only in the order history. Changing
+the status does not email the customer. Canceled and failed orders are not in the value of orders under Analytics.
+
+The names are in the table `order_statuses` (the board) and in `resources/js/orderStatuses.js` (everything else).
+
 ## Pickup time
 
 For a pickup order the admin enters, in the same two places, one day and the time from

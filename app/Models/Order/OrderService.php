@@ -30,7 +30,8 @@ class OrderService
 
     public function getAllOrderStatusesForAdmin()
     {
-        $orderStatuses = OrderStatus::with('orders')->get()
+        $orderStatuses = OrderStatus::with('orders')
+            ->orderByRaw('id = ?', [Order::FAILED])->orderBy('id')->get() // The columns of the board, Failed is the last
             ->mapWithKeys(function ($orderStatus) {
                 return [$orderStatus->id => $orderStatus];
             });
@@ -258,6 +259,18 @@ class OrderService
             $order->update($data);
 
             return $order;
+        });
+    }
+
+    /**
+     * The reason stays with a canceled order. When an order goes on, the reason is only in its history.
+     */
+    public function updateStatus($id, int $statusId, ?string $cancellationReason = null): Order
+    {
+        return $this->updateOrder($id, ['order_status_id' => $statusId] + match ($statusId) {
+            Order::CANCELLATION_REQUESTED => ['cancellation_reason' => $cancellationReason],
+            Order::CANCELED => [],
+            default => ['cancellation_reason' => null],
         });
     }
 

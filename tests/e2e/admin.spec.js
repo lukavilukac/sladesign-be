@@ -352,6 +352,85 @@ test('the modal on the order list emails a tracking number or a pickup time', as
     await expect(dialog.getByRole('button', { name: 'Email again' })).toBeVisible();
 });
 
+test('a cancellation needs a reason, which stays with a canceled order', async ({ page }) => {
+    const statuses = ['Pending', 'In Progress', 'Sent', 'Paid', 'Cancellation requested', 'Canceled', 'Failed'];
+    const dialog = page.getByRole('dialog');
+    const reason = dialog.getByLabel('Why does the customer want to cancel?');
+    const status = name => page.getByRole('button', { name, exact: true });
+
+    await openAdmin(page, '/admin/table-orders');
+    const row = page.getByRole('row', { name: /Modal Preuzima/ });
+    await row.getByRole('button', { name: 'Pending' }).click();
+    await expect(page.getByRole('menuitem')).toHaveText(statuses);
+    await expect(page.getByRole('menuitem').last()).toBeInViewport({ ratio: 1 }); // Not cut off by the table, although it is the last row
+    await page.getByRole('menuitem', { name: 'Cancellation requested' }).click();
+    await expect(reason).toBeFocused();
+    await page.keyboard.type('   ');
+    await expect(dialog.getByRole('button', { name: 'Save' })).toBeDisabled();
+    await dialog.getByRole('button', { name: 'Back' }).click();
+    await expect(dialog).toHaveCount(0);
+    await expect(row.getByRole('button', { name: 'Pending' })).toBeVisible();
+    for (const [from, to] of [['Pending', 'Sent'], ['Sent', 'Pending']]) { // The message is the same both times
+        await row.getByRole('button', { name: from }).click();
+        await page.getByRole('menuitem', { name: to, exact: true }).click();
+        await expect(row.getByRole('button', { name: to })).toBeVisible();
+    }
+
+    await row.getByRole('link', { name: /View/ }).click();
+    const change = name => page.getByLabel('Order history').getByRole('row', { name: `order_status_id ${name}`, exact: true });
+    await status('Pending').click();
+    await page.getByRole('menuitem', { name: 'In Progress' }).click();
+    await expect(change('Pending In Progress')).toBeVisible();
+    await status('In Progress').click();
+    await page.getByRole('menuitem', { name: 'Cancellation requested' }).click();
+    await reason.fill('Pogresna boja');
+    await dialog.getByRole('button', { name: 'Save' }).click();
+    await expect(dialog).toHaveCount(0);
+    await expect(status('Cancellation requested')).toBeVisible();
+    await expect(page).toHaveURL(/\/admin\/orders\/\d+$/); // Stays on the order
+    await expect(page.getByText('Pogresna boja', { exact: true })).toBeVisible();
+    await expect(change('In Progress Cancellation requested')).toBeVisible();
+
+    await page.goto('/admin/orders');
+    await expect(page.locator('main div.bg-indigo-600 h3')).toHaveText(statuses);
+    const column = title => page.locator('div.bg-gray-100').filter({ has: page.getByRole('heading', { name: title, exact: true }) });
+    const card = page.locator('li').filter({ hasText: 'Modal Preuzima' });
+    const move = async title => {
+        await card.scrollIntoViewIfNeeded();
+        const from = await card.boundingBox();
+        const to = await column(title).boundingBox();
+        await page.mouse.move(from.x + 20, from.y + 15);
+        await page.mouse.down();
+        await page.mouse.move(from.x + 40, from.y + 25, { steps: 5 });
+        await page.mouse.move(to.x + to.width / 2, to.y + 110, { steps: 15 });
+        await page.mouse.up();
+    };
+    await expect(column('Cancellation requested')).toContainText('Pogresna boja');
+    await card.getByRole('button', { name: 'Details' }).click();
+    await expect(dialog).toContainText('Pogresna boja');
+    await page.keyboard.press('Escape');
+    await expect(dialog).toHaveCount(0);
+
+    await move('Canceled');
+    await expect(page.getByText(/^Order .{5} updated!$/)).toBeVisible();
+    await expect(column('Canceled')).toContainText('Pogresna boja');
+    await move('Paid'); // The order goes on, so there is no reason any more
+    await expect(column('Paid')).toContainText('Modal Preuzima');
+    await expect(card).not.toContainText('Pogresna boja');
+
+    await move('Cancellation requested');
+    await expect(reason).toBeFocused();
+    await expect(reason).toHaveValue('');
+    await dialog.getByRole('button', { name: 'Back' }).click();
+    await expect(dialog).toHaveCount(0);
+    await expect(column('Paid')).toContainText('Modal Preuzima');
+    await move('Cancellation requested');
+    await reason.fill('Predugo ceka');
+    await dialog.getByRole('button', { name: 'Save' }).click();
+    await expect(dialog).toHaveCount(0);
+    await expect(column('Cancellation requested')).toContainText('Predugo ceka');
+});
+
 test('an image in use and a file that is not an image are rejected', async ({ page }) => {
     await openAdmin(page, '/admin/product/images');
     await page.locator('main input[type="file"]').setInputFiles({ name: 'a.txt', mimeType: 'text/plain', buffer: Buffer.from('text') });

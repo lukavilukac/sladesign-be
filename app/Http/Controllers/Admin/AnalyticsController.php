@@ -45,8 +45,8 @@ class AnalyticsController
             'totals' => $stats()->groupBy('event')->selectRaw('event, sum(total) as total')->pluck('total', 'event')->map(fn ($total) => (int) $total),
             'orders' => [
                 'count' => (clone $orders)->count(),
-                'failed' => (clone $orders)->where('order_status_id', Order::FAILED)->count(),
-                'value' => (float) (clone $orders)->where('order_status_id', '!=', Order::FAILED)->sum('price'),
+                'unsuccessful' => (clone $orders)->whereIn('order_status_id', Order::UNSUCCESSFUL)->count(),
+                'value' => (float) (clone $orders)->whereNotIn('order_status_id', Order::UNSUCCESSFUL)->sum('price'),
             ],
             'days' => $days,
             'sources' => $this->sources($stats),
@@ -140,7 +140,7 @@ class AnalyticsController
     {
         $counted = $stats()->whereIn('event', ['view_product', 'add_to_cart'])->groupBy('product_id', 'event')
             ->selectRaw('product_id, event, sum(total) as total')->get()->groupBy('product_id');
-        $ordered = OrderLine::whereIn('order_id', (clone $orders)->where('order_status_id', '!=', Order::FAILED)->select('id'))
+        $ordered = OrderLine::whereIn('order_id', (clone $orders)->whereNotIn('order_status_id', Order::UNSUCCESSFUL)->select('id'))
             ->groupBy('product_id')->selectRaw('product_id, sum(quantity) as total')->pluck('total', 'product_id');
 
         return Product::withTrashed()->findMany($counted->keys()->merge($ordered->keys())->unique())

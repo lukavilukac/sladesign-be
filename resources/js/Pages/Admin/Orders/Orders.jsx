@@ -2,12 +2,15 @@ import AdminLayout from "@/Layouts/AdminLayout.jsx";
 import {useEffect, useState} from "react";
 import axios from "axios";
 import {DragDropContext} from "@hello-pangea/dnd";
+import CancellationReason from "@/Components/CancellationReason.jsx";
 import Column from "@/Components/Column";
 import {router} from "@inertiajs/react";
+import { CANCELED, CANCELLATION_REQUESTED } from "@/orderStatuses.js";
 
 const Orders = () => {
 
     const [orders, setOrders] = useState(null);
+    const [askingReason, setAskingReason] = useState(null); // The order that is moved to the cancellation requests
 
     const onDragEnd = (e) => { //after card is moved to other column, this function saves state
 
@@ -20,6 +23,11 @@ const Orders = () => {
             return;
         }
 
+        if (Number(destination.droppableId) === CANCELLATION_REQUESTED) { // the card moves only when the reason is saved
+            setAskingReason(orders.orders[draggableId]);
+            return;
+        }
+
         const sourceColumn = orders.columns[source.droppableId];
         const destinationColumn = orders.columns[destination.droppableId];
         const sourceOrderIds = Array.from(sourceColumn.orderIds);
@@ -29,8 +37,13 @@ const Orders = () => {
         destinationOrderIds.splice(destination.index, 0, draggableId);
         destinationColumn.orderIds = destinationOrderIds;
 
+        const order = orders.orders[draggableId];
         const newOrder = {
             ...orders,
+            orders: { // only a canceled order keeps the reason, the same as on the server
+                ...orders.orders,
+                [draggableId]: destinationColumn.id === String(CANCELED) ? order : {...order, cancellation_reason: null}
+            },
             columns: {
                 ...orders.columns,
                 [sourceColumn.id]: sourceColumn,
@@ -78,8 +91,10 @@ const Orders = () => {
 
     return <AdminLayout>
 
+        {askingReason && <CancellationReason order={askingReason} onClose={() => setAskingReason(null)} onSaved={fetchOrders}/>}
+
         {orders && <DragDropContext onDragEnd={onDragEnd}>
-            <div className={'flex gap-2'}>
+            <div className="flex gap-2 overflow-x-auto">
                 {
                     orders.columnOrder.map((column) => {
                         const col = orders.columns[column];

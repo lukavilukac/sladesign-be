@@ -44,6 +44,10 @@ export default function OrderCard({order, toggleOpenModal}) {
                         </div>
                     </div>
 
+                    {order.cancellation_reason && <div className="border-b border-gray-200 bg-red-50 px-1 py-1">
+                        <p title={order.cancellation_reason} className="line-clamp-3 text-xs break-words text-red-700">{order.cancellation_reason}</p>
+                    </div>}
+
                     <dl className="-my-2 divide-y divide-gray-100 px-1 py-1 text-sm leading-6">
 
                         <div className="flex justify-between gap-x-1 pt-4 pb-2">
