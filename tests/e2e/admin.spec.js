@@ -229,21 +229,30 @@ test('a pickup order is clearly marked in the admin', async ({ page, request }) 
     await expect(page.getByText('0 rsd', { exact: true })).toBeVisible();
     await expect(page.getByLabel('Tracking Number')).toHaveCount(0); // Nothing is sent
 
-    const time = page.getByLabel('Ready for Pickup From');
+    const time = page.getByLabel('Pickup at');
     const saveTime = page.getByRole('button', { name: 'Save and email customer' });
     const emails = page.getByLabel('Order history').getByText('Email accepted by mailer');
     await expect(emails).toHaveCount(1); // Order confirmation; the mail to the shop is not shown
     await expect(saveTime).toBeDisabled();
 
-    await time.fill('2020-01-01T10:00');
+    const from = page.getByLabel('Pickup from');
+    const until = page.getByLabel('Pickup to');
+    await time.fill('2020-01-01');
+    await expect(saveTime).toBeDisabled(); // The time is missing
+    await from.selectOption('16:00');
+    await expect(until).toHaveValue('19:00');
+    await expect(until.locator('option').nth(1)).toHaveText('16:30'); // Only after the start
     await saveTime.click();
     await expect(page.getByRole('alert')).toContainText('This date has passed.');
-    await expect(time).toHaveValue('2020-01-01T10:00');
+    await expect(time).toHaveValue('2020-01-01');
 
-    await time.fill('2099-12-25T17:00');
+    await time.fill('2099-12-25');
+    await until.selectOption('18:30');
     await saveTime.click();
     await expect(page.getByText('Pickup time emailed to the customer!')).toBeVisible();
-    await expect(time).toHaveValue('2099-12-25T17:00');
+    await expect(time).toHaveValue('2099-12-25');
+    await expect(from).toHaveValue('16:00');
+    await expect(until).toHaveValue('18:30');
     await expect(page.getByRole('alert')).toHaveCount(0);
     await expect(emails).toHaveCount(2);
 
@@ -270,7 +279,7 @@ test('a tracking number is checked, emailed to the customer and can be removed',
     const saveNumber = page.getByRole('button', { name: 'Save and email customer' });
     const history = page.getByLabel('Order history');
     const emails = history.getByText('Email accepted by mailer');
-    await expect(page.getByLabel('Ready for Pickup From')).toHaveCount(0); // This order is delivered
+    await expect(page.getByLabel('Pickup at')).toHaveCount(0); // This order is delivered
     await expect(page.getByRole('button', { name: 'Pending' })).toBeVisible();
     await expect(emails).toHaveCount(1); // Order confirmation; the mail to the shop is not shown
     await expect(saveNumber).toBeDisabled();
@@ -314,7 +323,7 @@ test('the modal on the order list emails a tracking number or a pickup time', as
     const column = title => page.locator('div.bg-gray-100').filter({ has: page.getByRole('heading', { name: title, exact: true }) });
 
     await open('Modal Dostava');
-    await expect(dialog.getByLabel('Ready for Pickup From')).toHaveCount(0);
+    await expect(dialog.getByLabel('Pickup at')).toHaveCount(0);
     await dialog.getByLabel('Tracking Number').fill('PE1');
     await dialog.getByRole('button', { name: 'Save and email customer' }).click();
     await expect(dialog.getByRole('alert')).toContainText('Enter the 13 characters');
@@ -331,12 +340,15 @@ test('the modal on the order list emails a tracking number or a pickup time', as
 
     await open('Modal Preuzima');
     await expect(dialog.getByLabel('Tracking Number')).toHaveCount(0);
-    await dialog.getByLabel('Ready for Pickup From').fill('2099-12-25T17:00');
+    await dialog.getByLabel('Pickup at').fill('2099-12-25');
+    await dialog.getByLabel('Pickup from').selectOption('16:00');
     await dialog.getByRole('button', { name: 'Save and email customer' }).click();
     await expect(page.getByText('Pickup time emailed to the customer!')).toBeVisible();
     await expect(page).toHaveURL(/\/admin\/orders$/);
+    await expect(column('Pending')).toContainText('25.12.2099.16:00–19:00');
     await open('Modal Preuzima');
-    await expect(dialog.getByLabel('Ready for Pickup From')).toHaveValue('2099-12-25T17:00');
+    await expect(dialog.getByLabel('Pickup at')).toHaveValue('2099-12-25');
+    await expect(dialog.getByLabel('Pickup to')).toHaveValue('19:00');
     await expect(dialog.getByRole('button', { name: 'Email again' })).toBeVisible();
 });
 

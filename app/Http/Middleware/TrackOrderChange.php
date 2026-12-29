@@ -21,7 +21,7 @@ class TrackOrderChange
             $request->has('pickup_ready_at') => 'pickup_update',
             default => 'status_update',
         };
-        $audit->record('change_requested', $order, ['payload' => $audit->payload($request->only('order_status_id', 'tracking_number', 'pickup_ready_at'))]);
+        $audit->record('change_requested', $order, ['payload' => $audit->payload($request->only('order_status_id', 'tracking_number', 'pickup_ready_at', 'pickup_ready_until'))]);
         try {
             $response = $next($request);
             $validationRedirect = in_array('errors', session()->get('_flash.new', []), true);

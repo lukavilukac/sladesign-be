@@ -52,7 +52,7 @@ const OrderModalContent = ({setOpenModal, order, address}) => {
                         <dd className="mt-1 text-sm leading-6 text-gray-700 sm:col-span-2 sm:mt-0"><TrackingNumber order={order}/></dd>
                     </div>}
                     {isPickup(order) && <div className="bg-white px-4 py-6 sm:grid sm:grid-cols-3 sm:gap-4 sm:px-3">
-                        <dt className="text-sm font-medium leading-6 text-gray-900"><label htmlFor="pickup_ready_at">Ready for Pickup From</label></dt>
+                        <dt className="text-sm font-medium leading-6 text-gray-900"><label htmlFor="pickup_ready_at">Pickup at</label></dt>
                         <dd className="mt-1 text-sm leading-6 text-gray-700 sm:col-span-2 sm:mt-0"><PickupReady order={order}/></dd>
                     </div>}
                     {order.note && <div className="bg-white px-4 py-6 sm:grid sm:grid-cols-3 sm:gap-4 sm:px-3">

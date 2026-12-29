@@ -2,7 +2,7 @@ import { CalendarDaysIcon, CreditCardIcon, UserCircleIcon, CurrencyDollarIcon, M
 import MainModal from "@/Components/Modals/MainModal.jsx";
 import {useState} from "react";
 import OrderModalContent from "@/Components/Modals/Contents/OrderModalContent.jsx";
-import { orderAddress } from "@/orderAddress.js";
+import { isPickup, orderAddress, pickupTime } from "@/orderAddress.js";
 
 export default function OrderCard({order, toggleOpenModal}) {
 
@@ -63,7 +63,10 @@ export default function OrderCard({order, toggleOpenModal}) {
                         <div className="flex justify-between gap-x-1 py-2">
                             <dt className="text-xs text-gray-500"><MapPinIcon className={'h5 w-5'}/></dt>
                             <dd className="flex items-start gap-x-2">
-                                <div className="text-xs font-medium text-gray-900">{orderAddress(order)}</div>
+                                <div className="text-xs font-medium text-gray-900">
+                                    {orderAddress(order)}
+                                    {isPickup(order) && pickupTime(order).map(part => <div key={part} className="whitespace-nowrap text-right font-bold">{part}</div>)}
+                                </div>
                             </dd>
                         </div>
                     </dl>

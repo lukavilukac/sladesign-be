@@ -283,13 +283,13 @@ class OrderService
     }
 
     /**
-     * Saves from when the order can be picked up and, unless it was removed, emails it to the customer.
+     * Saves when the order can be picked up and, unless it was removed, emails it to the customer.
      *
      * @return bool whether the email was sent
      */
-    public function updatePickupReady($id, ?string $readyAt): bool
+    public function updatePickupReady($id, ?string $readyAt, ?string $until): bool
     {
-        $order = $this->updateOrder($id, ['pickup_ready_at' => $readyAt]);
+        $order = $this->updateOrder($id, ['pickup_ready_at' => $readyAt, 'pickup_ready_until' => $until]);
 
         return $readyAt && $this->sendOrderMail($order, new OrderReadyForPickup($order, $order->user), $order->user->email, 'customer');
     }

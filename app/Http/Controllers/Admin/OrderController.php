@@ -132,13 +132,23 @@ class OrderController
         if ($request->input('pickup_ready_at') !== $saved) { // The saved time can be emailed again later
             $rules[] = 'after_or_equal:'.now('Europe/Belgrade')->toDateString();
         }
-        $readyAt = $request->validate(['pickup_ready_at' => $rules], [
+        ['pickup_ready_at' => $readyAt, 'pickup_ready_until' => $until] = $request->validate([
+            'pickup_ready_at' => $rules,
+            'pickup_ready_until' => ['bail', 'present', 'nullable', 'required_with:pickup_ready_at', 'date_format:H:i',
+                function ($attribute, $value, $fail) use ($request) {
+                    if (is_string($start = $request->input('pickup_ready_at')) && $value <= substr($start, 11)) {
+                        $fail('The end must be after the start.');
+                    }
+                }],
+        ], [
             'pickup_ready_at.date_format' => 'Enter the date and the time.',
             'pickup_ready_at.after_or_equal' => 'This date has passed.',
             'pickup_ready_at.prohibited' => 'This order is delivered, not picked up.',
-        ])['pickup_ready_at'];
+            'pickup_ready_until.*' => 'Enter until when the order can be picked up.',
+        ]);
 
-        $emailed = $this->orderService->updatePickupReady($orderId, $readyAt ? str_replace('T', ' ', $readyAt).':00' : null);
+        $emailed = $this->orderService->updatePickupReady($orderId,
+            $readyAt ? str_replace('T', ' ', $readyAt).':00' : null, $readyAt ? $until.':00' : null);
 
         if ($readyAt && ! $emailed) {
             session()->flash('error', 'The time is saved, but the email was not sent. Try again.');

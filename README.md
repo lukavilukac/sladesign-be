@@ -231,8 +231,8 @@ saved and the page says so. The tracking page ignores a number in the link, so t
 
 ## Pickup time
 
-For a pickup order the admin enters, in the same two places, from when it can be picked up. Saving it emails the customer the date, the time,
-the address and the amount to pay. The time is local time in Serbia and is stored exactly as entered. The status does
+For a pickup order the admin enters, in the same two places, one day and the time from
+and to when it can be picked up. Saving it emails the customer the day, the time, the address and the amount to pay. The time is local time in Serbia and is stored exactly as entered. The status does
 not change. Saving another or the same time emails it again; removing it sends nothing. If the email fails, the time
 stays saved and the page says so.
 

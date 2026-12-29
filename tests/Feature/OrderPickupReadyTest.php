@@ -39,9 +39,9 @@ class OrderPickupReadyTest extends TestCase
         return $order;
     }
 
-    private function saveTime(Order $order, mixed $time)
+    private function saveTime(Order $order, mixed $time, mixed $until = '19:00')
     {
-        return $this->patch('/admin/orders/'.$order->id.'/pickup-ready', ['pickup_ready_at' => $time]);
+        return $this->patch('/admin/orders/'.$order->id.'/pickup-ready', ['pickup_ready_at' => $time, 'pickup_ready_until' => $until]);
     }
 
     public function test_saving_a_time_emails_it_to_the_customer_as_entered(): void
@@ -51,12 +51,13 @@ class OrderPickupReadyTest extends TestCase
             ->assertSessionHas('message', 'Pickup time emailed to the customer!');
 
         $this->assertSame('2026-12-25 17:05:00', $order->fresh()->pickup_ready_at);
+        $this->assertSame('19:00:00', $order->fresh()->pickup_ready_until);
         $this->assertEquals(Order::PENDING, $order->fresh()->order_status_id);
         Mail::assertSentCount(1);
         Mail::assertSent(OrderReadyForPickup::class, function (OrderReadyForPickup $mail) {
             $mail->assertTo('kupac@example.invalid');
             $mail->assertHasSubject('Preuzimanje porudžbine: SlaDesign');
-            $mail->assertSeeInOrderInHtml(['Ana Anić', 'petak, 25.12.2026. od 17:05', 'Jovana Cvijića 39, Novi Sad', '1.700 RSD', 'Mašna']);
+            $mail->assertSeeInOrderInHtml(['Ana Anić', 'petak, 25.12.2026. od 17:05 do 19:00', 'Jovana Cvijića 39, Novi Sad', '1.700 RSD', 'Mašna']);
 
             return true;
         });
@@ -81,10 +82,11 @@ class OrderPickupReadyTest extends TestCase
 
     public function test_removing_the_time_sends_nothing(): void
     {
-        $order = $this->order(['pickup_ready_at' => '2026-12-24 12:00:00']);
-        $this->saveTime($order, '')->assertSessionHasNoErrors()->assertSessionHas('message', 'Pickup time removed!');
+        $order = $this->order(['pickup_ready_at' => '2026-12-24 12:00:00', 'pickup_ready_until' => '15:00:00']);
+        $this->saveTime($order, '', '')->assertSessionHasNoErrors()->assertSessionHas('message', 'Pickup time removed!');
 
         $this->assertNull($order->fresh()->pickup_ready_at);
+        $this->assertNull($order->fresh()->pickup_ready_until);
         Mail::assertNothingSent();
     }
 
@@ -96,10 +98,25 @@ class OrderPickupReadyTest extends TestCase
     #[DataProvider('wrongTimes')]
     public function test_a_wrong_or_past_time_changes_and_sends_nothing(mixed $time): void
     {
-        $order = $this->order(['pickup_ready_at' => '2026-12-24 12:00:00']);
+        $order = $this->order(['pickup_ready_at' => '2026-12-24 12:00:00', 'pickup_ready_until' => '15:00:00']);
         $this->saveTime($order, $time)->assertSessionHasErrors('pickup_ready_at');
 
         $this->assertSame('2026-12-24 12:00:00', $order->fresh()->pickup_ready_at);
+        Mail::assertNothingSent();
+    }
+
+    public static function wrongEnds(): array
+    {
+        return [[''], [null], ['17:00'], ['16:30'], ['25:00'], ['uveče'], [['19:00']]];
+    }
+
+    #[DataProvider('wrongEnds')]
+    public function test_the_end_is_required_and_must_be_after_the_start(mixed $until): void
+    {
+        $order = $this->order();
+        $this->saveTime($order, '2026-12-25T17:00', $until)->assertSessionHasErrors('pickup_ready_until');
+
+        $this->assertNull($order->fresh()->pickup_ready_at);
         Mail::assertNothingSent();
     }
 

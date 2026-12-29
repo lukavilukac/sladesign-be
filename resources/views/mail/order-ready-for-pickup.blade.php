@@ -17,7 +17,7 @@
 
 <p>Zdravo, {{ $user->first_name }} {{ $user->last_name }},</p>
 
-<p>Javljamo vam od kada možete da preuzmete svoju porudžbinu.</p>
+<p>Javljamo vam kada možete da preuzmete svoju porudžbinu.</p>
 
 <div style="margin: 24px 0; padding: 20px; background: #f6e8e6; text-align: center;">
     <p style="margin: 0 0 6px;">Možete da je preuzmete</p>

@@ -23,7 +23,8 @@ class OrderReadyForPickup extends Mailable
     {
         return new Content(view: 'mail.order-ready-for-pickup', with: [
             // Already local time, so it is only formatted and never converted.
-            'readyAt' => Carbon::parse($this->order->pickup_ready_at)->locale('sr_Latn')->isoFormat('dddd, D.M.YYYY. [od] HH:mm'),
+            'readyAt' => Carbon::parse($this->order->pickup_ready_at)->locale('sr_Latn')->isoFormat('dddd, D.M.YYYY. [od] HH:mm')
+                .' do '.substr($this->order->pickup_ready_until, 0, 5),
             'shippingPrice' => OrderPricing::shippingPrice($this->order),
         ]);
     }
