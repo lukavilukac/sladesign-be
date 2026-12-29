@@ -149,6 +149,18 @@ class OrderController
         return redirect()->back(fallback: route('admin.orders.show', $orderId));
     }
 
+    public function updateDueDate(Request $request, $orderId)
+    {
+        $data = $request->validate(['due_date' => 'present|nullable|date_format:Y-m-d'], ['due_date.date_format' => 'Enter a date.']);
+
+        $this->orderService->updateOrder($orderId, $data);
+
+        session()->flash('message', $data['due_date'] ? 'Due date saved!' : 'Due date removed!');
+
+        // The order page, or the order list with its modal
+        return redirect()->back(fallback: route('admin.orders.show', $orderId));
+    }
+
     public function updatePickupReady(Request $request, $orderId)
     {
         $order = Order::findOrFail($orderId);

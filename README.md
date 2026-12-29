@@ -248,6 +248,12 @@ the status does not email the customer. Canceled and failed orders are not in th
 
 The names are in the table `order_statuses` (the board) and in `resources/js/orderStatuses.js` (everything else).
 
+## Due date
+
+`orders.due_date` is optional: the day when the order should be sent, delivered or picked up. The admin enters it in "Details" on the
+board or on the order page, for any order. It is shown on the board and in the table, in red when it has passed and the order is still
+Pending or In Progress. The customer does not see it and gets no email.
+
 ## Orders by date
 
 The board and the table show the orders from one day to another, both included, by the time in Belgrade. Without a choice that
@@ -256,7 +262,7 @@ so it stays after a refresh and after changing a status.
 
 ## Pickup time
 
-For a pickup order the admin enters, in the same two places, one day and the time from
+For a pickup order the admin enters, in "Details" on the board or on the order page, one day and the time from
 and to when it can be picked up. Saving it emails the customer the day, the time, the address and the amount to pay. The time is local time in Serbia and is stored exactly as entered. The status does
 not change. Saving another or the same time emails it again; removing it sends nothing. If the email fails, the time
 stays saved and the page says so.

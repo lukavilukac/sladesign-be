@@ -5,6 +5,7 @@ import StatusDropdown from "@/Components/Core/StatusDropdown.jsx";
 import OrderPeriod from "@/Components/OrderPeriod.jsx";
 import {usePage} from "@inertiajs/react";
 import { orderAddress } from "@/orderAddress.js";
+import { isLate } from "@/orderStatuses.js";
 
 const TableOrders = ({from, to, today}) => {
 
@@ -69,6 +70,9 @@ const TableOrders = ({from, to, today}) => {
                                     Date
                                 </th>
                                 <th scope="col" className="py-3.5 pl-4 pr-3 text-left text-sm font-semibold text-gray-900 sm:pl-0">
+                                    Due date
+                                </th>
+                                <th scope="col" className="py-3.5 pl-4 pr-3 text-left text-sm font-semibold text-gray-900 sm:pl-0">
                                     Price
                                 </th>
                                 <th scope="col" className="py-3.5 pl-4 pr-3 text-left text-sm font-semibold text-gray-900 sm:pl-0">
@@ -106,6 +110,9 @@ const TableOrders = ({from, to, today}) => {
                                                 <div className="font-medium text-gray-900">{order.order_date}</div>
                                             </div>
                                         </div>
+                                    </td>
+                                    <td className="whitespace-nowrap">
+                                        <div className={`ml-4 font-medium ${isLate(order) ? 'text-red-700' : 'text-gray-900'}`}>{order.due_date ?? '-'}</div>
                                     </td>
                                     <td>
                                         <div className="flex items-center">

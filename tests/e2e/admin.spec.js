@@ -473,6 +473,31 @@ test('orders are shown by date, without a choice of the last 45 days', async ({ 
     await expect(row).toBeVisible();
 });
 
+test('a due date is entered, shown and removed', async ({ page }) => {
+    const dialog = page.getByRole('dialog');
+    const card = page.locator('li').filter({ hasText: 'Licno Preuzima' });
+    const row = page.getByRole('row', { name: /Licno Preuzima/ });
+
+    await openAdmin(page, '/admin/orders');
+    for (const [date, color] of [['2099-12-25', /text-gray-900/], ['2020-01-05', /text-red-700/]]) { // The second one is late
+        await card.getByRole('button', { name: 'Details' }).click();
+        await expect(dialog.getByRole('button', { name: 'Save date' })).toBeDisabled();
+        await dialog.getByLabel('Due Date').fill(date);
+        await dialog.getByRole('button', { name: 'Save date' }).click();
+        await expect(card.getByText(`Due ${date}`)).toHaveClass(color);
+    }
+
+    await page.goto('/admin/table-orders');
+    await expect(row).toContainText('2020-01-05');
+    await row.getByRole('link', { name: /View/ }).click();
+    await expect(page.getByLabel('Due Date')).toHaveValue('2020-01-05');
+    await page.getByLabel('Due Date').fill('');
+    await page.getByRole('button', { name: 'Remove date' }).click();
+    await expect(page.getByText('Due date removed!')).toBeVisible();
+    await expect(page.getByLabel('Due Date')).toHaveValue('');
+    await expect(page.getByLabel('Order history').getByRole('row', { name: 'due_date "2020-01-05" null' })).toBeVisible();
+});
+
 test('an image in use and a file that is not an image are rejected', async ({ page }) => {
     await openAdmin(page, '/admin/product/images');
     await page.locator('main input[type="file"]').setInputFiles({ name: 'a.txt', mimeType: 'text/plain', buffer: Buffer.from('text') });

@@ -13,3 +13,7 @@ export const orderStatuses = [
 ];
 
 export const findStatus = (id) => orderStatuses.find((status) => status.id === Number(id));
+
+// Late is only an order that is still in the shop.
+export const isLate = ({due_date: dueDate, order_status_id: status}) => Boolean(dueDate) && [1, 2].includes(Number(status))
+    && dueDate < new Date().toLocaleDateString('en-CA', {timeZone: 'Europe/Belgrade'});

@@ -6,6 +6,7 @@ import {
     UserIcon
 } from '@heroicons/react/20/solid'
 import {XMarkIcon} from "@heroicons/react/24/outline";
+import DueDate from "@/Components/DueDate.jsx";
 import PickupReady from "@/Components/PickupReady.jsx";
 import TrackingNumber from "@/Components/TrackingNumber.jsx";
 import { isPickup } from "@/orderAddress.js";
@@ -46,6 +47,10 @@ const OrderModalContent = ({setOpenModal, order, address}) => {
                     <div className="bg-white px-4 py-6 sm:grid sm:grid-cols-3 sm:gap-4 sm:px-3">
                         <dt className="text-sm font-medium leading-6 text-gray-900"><CalendarIcon className={'h-6 w-6'}/> Created At</dt>
                         <dd className="mt-1 text-sm leading-6 text-gray-700 sm:col-span-2 sm:mt-0">{order.created_at.split('T')[0]}</dd>
+                    </div>
+                    <div className="bg-white px-4 py-6 sm:grid sm:grid-cols-3 sm:gap-4 sm:px-3">
+                        <dt className="text-sm font-medium leading-6 text-gray-900"><label htmlFor="due_date">Due Date</label></dt>
+                        <dd className="mt-1 text-sm leading-6 text-gray-700 sm:col-span-2 sm:mt-0"><DueDate order={order}/></dd>
                     </div>
                     {order.cancellation_reason && <div className="bg-white px-4 py-6 sm:grid sm:grid-cols-3 sm:gap-4 sm:px-3">
                         <dt className="text-sm font-medium leading-6 text-gray-900">Cancellation Reason</dt>

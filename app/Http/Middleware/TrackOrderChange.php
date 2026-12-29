@@ -19,9 +19,10 @@ class TrackOrderChange
         $phase = match (true) {
             $request->has('tracking_number') => 'tracking_update',
             $request->has('pickup_ready_at') => 'pickup_update',
+            $request->has('due_date') => 'due_date_update',
             default => 'status_update',
         };
-        $audit->record('change_requested', $order, ['payload' => $audit->payload($request->only('order_status_id', 'cancellation_reason', 'tracking_number', 'pickup_ready_at', 'pickup_ready_until'))]);
+        $audit->record('change_requested', $order, ['payload' => $audit->payload($request->only('order_status_id', 'cancellation_reason', 'tracking_number', 'pickup_ready_at', 'pickup_ready_until', 'due_date'))]);
         try {
             $response = $next($request);
             $validationRedirect = in_array('errors', session()->get('_flash.new', []), true);

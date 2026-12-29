@@ -1,8 +1,9 @@
-import { CalendarDaysIcon, CreditCardIcon, UserCircleIcon, CurrencyDollarIcon, MapPinIcon } from '@heroicons/react/20/solid'
+import { CalendarDaysIcon, CreditCardIcon, UserCircleIcon, CurrencyDollarIcon, ClockIcon, MapPinIcon } from '@heroicons/react/20/solid'
 import MainModal from "@/Components/Modals/MainModal.jsx";
 import {useState} from "react";
 import OrderModalContent from "@/Components/Modals/Contents/OrderModalContent.jsx";
 import { isPickup, orderAddress, pickupTime } from "@/orderAddress.js";
+import { isLate } from "@/orderStatuses.js";
 
 export default function OrderCard({order, toggleOpenModal}) {
 
@@ -63,6 +64,11 @@ export default function OrderCard({order, toggleOpenModal}) {
                                 <div className="text-xs font-medium text-gray-900">{order.created_at.split('T')[0]}</div>
                             </dd>
                         </div>
+
+                        {order.due_date && <div className="flex justify-between gap-x-1 py-2">
+                            <dt className="text-xs text-gray-500"><ClockIcon className="h-4 w-4"/></dt>
+                            <dd className={`text-xs font-bold ${isLate(order) ? 'text-red-700' : 'text-gray-900'}`}>Due {order.due_date}</dd>
+                        </div>}
 
                         <div className="flex justify-between gap-x-1 py-2">
                             <dt className="text-xs text-gray-500"><MapPinIcon className={'h5 w-5'}/></dt>
