@@ -392,7 +392,7 @@ test('a cancellation needs a reason, which stays with a canceled order', async (
     await expect(change('In Progress Cancellation requested')).toBeVisible();
 
     await page.goto('/admin/orders');
-    await expect(page.locator('main div.bg-indigo-600 h3')).toHaveText(statuses);
+    await expect(page.locator('main div.border-t-4 h3')).toHaveText(statuses);
     const column = title => page.locator('div.bg-gray-100').filter({ has: page.getByRole('heading', { name: title, exact: true }) });
     const card = page.locator('li').filter({ hasText: 'Modal Preuzima' });
     const move = async title => {

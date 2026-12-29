@@ -246,7 +246,8 @@ requested" needs a reason, or a note that the customer did not give one. The rea
 order page. It stays when the order is canceled; with any other status it is removed and is only in the order history. Changing
 the status does not email the customer. Canceled and failed orders are not in the value of orders under Analytics.
 
-The names are in the table `order_statuses` (the board) and in `resources/js/orderStatuses.js` (everything else).
+The names are in the table `order_statuses` (the board) and in `resources/js/orderStatuses.js` (everything else), which also has
+the colors: yellow and orange wait for the admin.
 
 ## Due date
 
