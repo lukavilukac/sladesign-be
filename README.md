@@ -236,6 +236,16 @@ and to when it can be picked up. Saving it emails the customer the day, the time
 not change. Saving another or the same time emails it again; removing it sends nothing. If the email fails, the time
 stays saved and the page says so.
 
+## Deleting all orders
+
+```sh
+php artisan orders:delete-all            # Only shows how many rows would be deleted
+php artisan orders:delete-all --execute  # Deletes them permanently
+```
+
+It deletes the orders with their lines, addresses, attempts and history, and the orders in the visitor history. Customers,
+products and the totals under Analytics stay. There is no undo, so back up the database first if the orders matter.
+
 ## Deleting a product
 
 The admin deletes a product on the product list and restores it on "Deleted Products". Only `deleted_at` is set, so the
