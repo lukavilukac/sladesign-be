@@ -1,13 +1,14 @@
 import AdminLayout from "@/Layouts/AdminLayout.jsx";
 import axios from "axios";
 import React, {useEffect, useState} from 'react';
+import StatusBadge from "@/Components/Core/StatusBadge.jsx";
 import StatusDropdown from "@/Components/Core/StatusDropdown.jsx";
 import OrderPeriod from "@/Components/OrderPeriod.jsx";
 import {usePage} from "@inertiajs/react";
 import { orderAddress } from "@/orderAddress.js";
-import { isLate } from "@/orderStatuses.js";
+import { isLate, orderStatuses } from "@/orderStatuses.js";
 
-const TableOrders = ({from, to, today}) => {
+const TableOrders = ({from, to, today, statuses}) => {
 
     const [orders, setOrders] = useState(null);
 
@@ -20,7 +21,8 @@ const TableOrders = ({from, to, today}) => {
             try {
                 const response = await axios.get(route('admin.orders.all'), {params: {from, to}});
                 // const json = await response.json();
-                setOrders(response.data.json.orders);
+                const {orders, orderIds} = response.data.json;
+                setOrders(orderIds.map((id) => orders[id]).filter((order) => statuses.includes(Number(order.order_status_id))));
             } catch (error) {
                 console.error('Error fetching data:', error);
             }
@@ -28,7 +30,7 @@ const TableOrders = ({from, to, today}) => {
 
         // Call the fetchData function on page load
         fetchOrders();
-    }, [flash, from, to]);
+    }, [flash, from, to, statuses]);
 
     return <AdminLayout>
 
@@ -37,10 +39,9 @@ const TableOrders = ({from, to, today}) => {
                 <div className="sm:flex-auto">
                     <h1 className="text-base font-semibold leading-6 text-gray-900">Orders</h1>
                     <p className="mt-2 text-sm text-gray-700">
-                        A list of the orders in the chosen period including their info.
+                        A list of the orders with the chosen dates and statuses including their info.
                     </p>
                 </div>
-                <div className="mt-4 sm:ml-16 sm:mt-0"><OrderPeriod from={from} to={to} today={today}/></div>
 {/*                <div className="mt-4 sm:ml-16 sm:mt-0 sm:flex-none">
                     <a
                         href={route('admin.modifiers.new')}
@@ -51,6 +52,16 @@ const TableOrders = ({from, to, today}) => {
                     </a>
                 </div>*/}
             </div>
+            <div className="mt-4"><OrderPeriod from={from} to={to} today={today}>
+                <fieldset className="flex flex-wrap items-center gap-x-4 gap-y-2 sm:mx-2">
+                    <legend className="sr-only">Status</legend>
+                    <input type="hidden" name="status" value=""/> {/* Replaced by the checked ones. Without them it asks for all, not for the default. */}
+                    {orderStatuses.map(({id}) => <label key={id} className="flex cursor-pointer items-center gap-1.5">
+                        <input type="checkbox" name="status[]" value={id} defaultChecked={statuses.includes(id)} className="rounded border-gray-300 text-indigo-600 focus:ring-indigo-500"/>
+                        <StatusBadge status={id}/>
+                    </label>)}
+                </fieldset>
+            </OrderPeriod></div>
             <div className="mt-8 flow-root">
                 <div className="-mx-4 -my-2 overflow-x-auto sm:-mx-6 lg:-mx-8">
                     <div className="inline-block min-w-full py-2 align-middle sm:px-6 lg:px-8">
@@ -84,7 +95,7 @@ const TableOrders = ({from, to, today}) => {
                             </tr>
                             </thead>
                             <tbody className="divide-y divide-gray-200 bg-white">
-                            {orders && Object.entries(orders).map(([orderKey, order])  => (
+                            {orders && orders.map((order) => (
                                 <tr key={order.id}>
                                     <td className="whitespace-nowrap py-5 pl-4 pr-3 text-sm font-medium text-gray-900 sm:pl-0">{order.order_number}</td>
                                     <td className="whitespace-nowrap py-5 pl-4 pr-3 text-sm sm:pl-0">
@@ -137,7 +148,7 @@ const TableOrders = ({from, to, today}) => {
                             ))}
                             </tbody>
                         </table>
-                        {orders && Object.keys(orders).length === 0 && <p className="py-6 text-sm text-gray-500">No orders in this period.</p>}
+                        {orders && orders.length === 0 && <p className="py-6 text-sm text-gray-500">No orders with these dates and statuses.</p>}
                     </div>
                 </div>
             </div>

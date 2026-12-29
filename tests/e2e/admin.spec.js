@@ -186,7 +186,7 @@ test('a storefront order is priced by the server and managed by the admin', asyn
     await expect(page.getByRole('dialog')).toContainText(number);
     await expect(page.getByRole('dialog')).toContainText('Zvonite dvaput');
 
-    await page.goto('/admin/table-orders');
+    await page.goto('/admin/table-orders?status=');
     const row = page.getByRole('row', { name: /Test Kupac/ });
     await expect(row.getByRole('cell').first()).toHaveText(number);
     await row.getByRole('button', { name: 'Pending' }).click();
@@ -220,7 +220,7 @@ test('a pickup order is clearly marked in the admin', async ({ page, request }) 
     await card.getByRole('link', { name: 'View full' }).click();
     await expect(page).toHaveURL(/\/admin\/orders\/\d+$/);
     await expect(page.getByLabel('Order history')).toBeVisible();
-    await page.goto('/admin/table-orders');
+    await page.goto('/admin/table-orders?status=');
     const row = page.getByRole('row', { name: /Licno Preuzima/ });
     await expect(row).toContainText('Lično preuzimanje');
     await row.getByRole('link', { name: /View/ }).click();
@@ -273,7 +273,7 @@ test('a tracking number is checked, emailed to the customer and can be removed',
     } });
     expect(response.status()).toBe(201);
 
-    await openAdmin(page, '/admin/table-orders');
+    await openAdmin(page, '/admin/table-orders?status=');
     await page.getByRole('row', { name: /Prati Posiljku/ }).getByRole('link', { name: /View/ }).click();
     const number = page.getByLabel('Tracking Number');
     const saveNumber = page.getByRole('button', { name: 'Save and email customer' });
@@ -358,7 +358,7 @@ test('a cancellation needs a reason, which stays with a canceled order', async (
     const reason = dialog.getByLabel('Why does the customer want to cancel?');
     const status = name => page.getByRole('button', { name, exact: true });
 
-    await openAdmin(page, '/admin/table-orders');
+    await openAdmin(page, '/admin/table-orders?status=');
     const row = page.getByRole('row', { name: /Modal Preuzima/ });
     await row.getByRole('button', { name: 'Pending' }).click();
     await expect(page.getByRole('menuitem')).toHaveText(statuses);
@@ -440,7 +440,7 @@ test('orders are shown by date, without a choice of the last 45 days', async ({ 
     const row = page.getByRole('row', { name: /Modal Dostava/ });
 
     await openAdmin(page, '/admin/orders');
-    for (const [path, order] of [['/admin/table-orders', row], ['/admin/orders', page.locator('li').filter({ hasText: 'Modal Dostava' })]]) {
+    for (const [path, order] of [['/admin/table-orders?status=', row], ['/admin/orders', page.locator('li').filter({ hasText: 'Modal Dostava' })]]) {
         await page.goto(path);
         await expect(from).toHaveValue(first);
         await expect(to).toHaveValue(today);
@@ -450,13 +450,13 @@ test('orders are shown by date, without a choice of the last 45 days', async ({ 
         const loaded = page.waitForResponse(response => response.url().includes('/orders/all'));
         await show.click();
         await loaded;
-        await expect(page).toHaveURL(/from=2020-01-01&to=2020-01-31$/);
+        await expect(page).toHaveURL(/from=2020-01-01.*&to=2020-01-31$/);
         await expect(to).toHaveValue('2020-01-31');
         await expect(order).toHaveCount(0);
     }
 
-    await page.goto('/admin/table-orders?from=2020-01-01&to=2020-01-31');
-    await expect(page.getByText('No orders in this period.')).toBeVisible();
+    await page.goto('/admin/table-orders?from=2020-01-01&to=2020-01-31&status=');
+    await expect(page.getByText('No orders with these dates and statuses.')).toBeVisible();
     await to.fill(today);
     await show.click();
     await expect(row).toBeVisible();
@@ -473,6 +473,51 @@ test('orders are shown by date, without a choice of the last 45 days', async ({ 
     await expect(row).toBeVisible();
 });
 
+test('the table shows the checked statuses, without a choice those that are not settled', async ({ page }) => {
+    const rows = page.locator('tbody tr');
+    const boxes = page.getByRole('group', { name: 'Status' }).getByRole('checkbox');
+    const box = name => page.getByRole('checkbox', { name, exact: true });
+    const show = page.getByRole('button', { name: 'Show', exact: true });
+    const checked = async names => {
+        await expect(boxes).toHaveCount(7);
+        for (const name of ['Pending', 'In Progress', 'Sent', 'Paid', 'Cancellation requested', 'Canceled', 'Failed']) {
+            await expect(box(name)).toBeChecked({ checked: names.includes(name) });
+        }
+    };
+
+    await openAdmin(page, '/admin/table-orders');
+    await checked(['Pending', 'In Progress', 'Cancellation requested', 'Failed']);
+    await expect(rows).toHaveCount(2);
+    await expect(rows).toContainText(['Licno Preuzima', 'Modal Preuzima']);
+
+    await box('Pending').uncheck();
+    await box('Sent').check();
+    await show.click();
+    await checked(['In Progress', 'Sent', 'Cancellation requested', 'Failed']);
+    await expect(rows.filter({ hasText: 'Licno Preuzima' })).toHaveCount(0);
+    await expect(rows.filter({ hasText: 'Modal Dostava' })).toHaveCount(1);
+
+    for (const name of ['In Progress', 'Sent', 'Failed']) await box(name).uncheck();
+    await box('Pending').check();
+    await show.click();
+    await expect(rows).toHaveCount(2);
+    await checked(['Pending', 'Cancellation requested']);
+    await rows.filter({ hasText: 'Licno Preuzima' }).getByRole('button', { name: 'Pending' }).click();
+    await page.getByRole('menuitem', { name: 'In Progress' }).click();
+    await expect(rows).toHaveCount(1); // It now has a status that is not checked
+    await expect(rows).toContainText('Modal Preuzima');
+    await checked(['Pending', 'Cancellation requested']);
+
+    await box('Pending').uncheck();
+    await box('Cancellation requested').uncheck();
+    await show.click();
+    await expect(rows).toHaveCount(5); // Nothing checked is everything
+    await checked(['Pending', 'In Progress', 'Sent', 'Paid', 'Cancellation requested', 'Canceled', 'Failed']);
+    await rows.filter({ hasText: 'Licno Preuzima' }).getByRole('button', { name: 'In Progress' }).click();
+    await page.getByRole('menuitem', { name: 'Pending' }).click();
+    await expect(rows.getByRole('button', { name: 'Pending' })).toBeVisible();
+});
+
 test('a due date is entered, shown and removed', async ({ page }) => {
     const dialog = page.getByRole('dialog');
     const card = page.locator('li').filter({ hasText: 'Licno Preuzima' });
@@ -487,8 +532,9 @@ test('a due date is entered, shown and removed', async ({ page }) => {
         await expect(card.getByText(`Due ${date}`)).toHaveClass(color);
     }
 
-    await page.goto('/admin/table-orders');
+    await page.goto('/admin/table-orders?status=');
     await expect(row).toContainText('2020-01-05');
+    await expect(page.locator('tbody tr').first()).toContainText('Licno Preuzima'); // Due first, although an older order exists
     await row.getByRole('link', { name: /View/ }).click();
     await expect(page.getByLabel('Due Date')).toHaveValue('2020-01-05');
     await page.getByLabel('Due Date').fill('');
@@ -496,6 +542,8 @@ test('a due date is entered, shown and removed', async ({ page }) => {
     await expect(page.getByText('Due date removed!')).toBeVisible();
     await expect(page.getByLabel('Due Date')).toHaveValue('');
     await expect(page.getByLabel('Order history').getByRole('row', { name: 'due_date "2020-01-05" null' })).toBeVisible();
+    await page.goto('/admin/table-orders?status=');
+    await expect(page.locator('tbody tr').first()).toContainText('Test Kupac');
 });
 
 test('an image in use and a file that is not an image are rejected', async ({ page }) => {

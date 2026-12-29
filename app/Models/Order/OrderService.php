@@ -24,7 +24,7 @@ class OrderService
     public function getOrdersForAdmin(Carbon $from, Carbon $to)
     {
         return Order::whereBetween('order_date', [$from->copy()->startOfDay()->utc(), $to->copy()->endOfDay()->utc()])
-            ->orderBy('id', 'desc')
+            ->orderByRaw('due_date is null')->orderBy('due_date')->orderBy('order_date')->orderBy('id') // Without a due date last
             ->with('order_lines.product.product_image', 'order_lines.modifiers', 'user', 'shipping')->get()
             ->mapWithKeys(function ($order) {
                 return [$order->id => $order];
@@ -39,7 +39,7 @@ class OrderService
                 return [$orderStatus->id => $orderStatus];
             });
         $orderStatuses->map(function ($status) use ($orders) {// frontend requres like this
-            $status->orderIds = $orders->where('order_status_id', $status->id)->pluck('id')->sort()->map(function ($id) {
+            $status->orderIds = $orders->where('order_status_id', $status->id)->pluck('id')->map(function ($id) {
                 return (string) $id;
             })->values();
         });

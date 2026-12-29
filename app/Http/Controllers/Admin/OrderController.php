@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Models\Order\Order;
 use App\Models\Order\OrderPricing;
 use App\Models\Order\OrderService;
+use App\Models\Order\OrderStatus;
 use App\Models\Stats\ShopStats;
 use App\Models\Stats\VisitorEvent;
 use Illuminate\Http\Request;
@@ -84,7 +85,14 @@ class OrderController
 
     public function tableOrders(Request $request)
     {
-        return Inertia::render('Admin/OrdersTable/TableOrders', $this->periodProps($request));
+        $request->validate(['status' => 'nullable|array', 'status.*' => 'integer|exists:order_statuses,id']);
+        $statuses = match (true) {
+            $request->filled('status') => array_map(intval(...), array_values($request->input('status'))),
+            $request->has('status') => OrderStatus::orderBy('id')->pluck('id')->all(), // Nothing is checked: all of them
+            default => [Order::PENDING, Order::IN_PROGRESS, Order::CANCELLATION_REQUESTED, Order::FAILED],
+        };
+
+        return Inertia::render('Admin/OrdersTable/TableOrders', $this->periodProps($request) + ['statuses' => $statuses]);
     }
 
     public function all(Request $request)
@@ -95,6 +103,7 @@ class OrderController
         $response = [
             'json' => [
                 'orders' => $orders,
+                'orderIds' => $orders->keys(), // JavaScript sorts the keys of an object, so the order of the rows is here
                 'columns' => $statuses,
                 'columnOrder' => $statuses->pluck('id')->values()
             ]

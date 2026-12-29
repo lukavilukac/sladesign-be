@@ -59,6 +59,23 @@ class OrderPeriodTest extends TestCase
         $this->assertShown([], '?from=2026-04-01&to=2026-04-30');
     }
 
+    public function test_the_table_gets_the_chosen_statuses(): void
+    {
+        foreach ([
+            '' => [Order::PENDING, Order::IN_PROGRESS, Order::CANCELLATION_REQUESTED, Order::FAILED],
+            '?from=2026-05-10' => [Order::PENDING, Order::IN_PROGRESS, Order::CANCELLATION_REQUESTED, Order::FAILED],
+            '?status=&status[]=6' => [Order::CANCELLATION_REQUESTED],
+            '?status[]=3&status[]=4&to=2026-05-10' => [Order::SENT, Order::PAID],
+            '?status=' => [1, 2, 3, 4, 5, 6, 7],
+        ] as $query => $statuses) {
+            $this->get('/admin/table-orders'.$query)->assertInertia(fn (Assert $props) => $props->where('statuses', $statuses));
+        }
+        $this->get('/admin/table-orders?status=paid')->assertSessionHasErrors('status');
+        foreach (['?status[]=99', '?status[]=paid', '?status[][]=1'] as $query) {
+            $this->get('/admin/table-orders'.$query)->assertSessionHasErrors('status.0');
+        }
+    }
+
     public function test_incomplete_and_wrong_periods(): void
     {
         foreach ([

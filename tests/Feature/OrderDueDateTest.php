@@ -56,6 +56,27 @@ class OrderDueDateTest extends TestCase
         return [[Order::DELIVERY], [Order::PICKUP]];
     }
 
+    public function test_the_order_that_is_due_first_is_at_the_top_and_those_without_a_date_are_last(): void
+    {
+        $id = function (int $daysAgo, ?string $due, int $status = Order::PENDING) {
+            $order = $this->order();
+            $order->update(['order_date' => now()->subDays($daysAgo), 'due_date' => $due, 'order_status_id' => $status]);
+
+            return $order->id;
+        };
+        $new = $id(1, null);
+        $old = $id(5, null);
+        $late = $id(1, '2027-02-01');
+        $sent = $id(3, '2027-01-20', Order::SENT);
+        $first = $id(2, '2027-01-05');
+        $sameDayOlder = $id(4, '2027-02-01');
+        $this->order()->update(['order_date' => now()->subDays(60), 'due_date' => '2027-01-01']); // The filter is still by the order date
+
+        $json = $this->getJson('/admin/orders/all')->assertOk()->json('json');
+        $this->assertSame([$first, $sent, $sameDayOlder, $late, $old, $new], $json['orderIds']);
+        $this->assertSame(array_map('strval', [$first, $sameDayOlder, $late, $old, $new]), $json['columns'][Order::PENDING]['orderIds']);
+    }
+
     public function test_wrong_dates_are_rejected(): void
     {
         $order = $this->order();

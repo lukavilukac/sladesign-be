@@ -253,13 +253,15 @@ the colors: yellow and orange wait for the admin.
 
 `orders.due_date` is optional: the day when the order should be sent, delivered or picked up. The admin enters it in "Details" on the
 board or on the order page, for any order. It is shown on the board and in the table, in red when it has passed and the order is still
-Pending or In Progress. The customer does not see it and gets no email.
+Pending or In Progress. The customer does not see it and gets no email. On the board (in each column) and in the table the order
+that is due first is at the top; those without a due date come after, the oldest first.
 
 ## Orders by date
 
 The board and the table show the orders from one day to another, both included, by the time in Belgrade. Without a choice that
 is the last 45 days, with today. The choice is in the address of the page (`?from=2026-12-01&to=2026-12-29`),
-so it stays after a refresh and after changing a status.
+so it stays after a refresh and after changing a status. The table also has the
+statuses to check (`status[]=1&status[]=2`), at first Pending, In Progress, Cancellation requested and Failed. When none is checked, it shows all of them (`status=`).
 
 ## Pickup time
 
