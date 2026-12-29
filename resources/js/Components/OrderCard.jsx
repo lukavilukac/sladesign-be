@@ -20,12 +20,12 @@ export default function OrderCard({order, toggleOpenModal}) {
                 <div className="overflow-hidden rounded-xl border border-gray-200 shadow-sm bg-white">
 
                     <div className="border-b border-gray-200 px-1 py-1">
-                        <div className="-ml-1 -mt-1 flex flex-wrap items-center justify-between sm:flex-nowrap">
+                        <div className="-ml-1 -mt-1 flex flex-wrap items-center justify-between">
                             <div className="ml-1 mt-1">
                                 <h3 className="text-base text-xs font-semibold leading-6 text-gray-900">{order.user.first_name + ' ' + order.user.last_name}</h3>
                                 <p className="text-xs text-gray-500">{order.order_number}</p>
                             </div>
-                            <div className="ml-1 mt-1 shrink-0">
+                            <div className="ml-1 mt-1 flex shrink-0 flex-wrap gap-1">
                                 <button
                                     onClick={toggleModal}
                                     type="button"
@@ -33,6 +33,13 @@ export default function OrderCard({order, toggleOpenModal}) {
                                 >
                                     Details
                                 </button>
+                                <a
+                                    href={`/admin/orders/${order.id}`}
+                                    draggable={false}
+                                    className="inline-flex items-center whitespace-nowrap rounded-md bg-white px-1 text-xs font-semibold text-indigo-700 shadow-xs ring-1 ring-inset ring-indigo-300 hover:bg-indigo-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"
+                                >
+                                    View full
+                                </a>
                             </div>
                         </div>
                     </div>

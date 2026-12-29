@@ -139,7 +139,9 @@ so only bots do that), when a line has more than 50 pieces, or when it has over 
 Spatie Activitylog 5.1.3 records order history in `activity_log`. Admins can open
 **History and errors** on `/admin/orders/{id}` or **Order Attempts** at
 `/admin/order-attempts`. Attempts include requests rejected by validation and
-requests that rolled back before an order existed. Each attempt has a server UUID,
+requests that rolled back before an order existed. The history does not show the steps of
+creating an order (request, validation, customer, shipping, items), the successful mail
+to the shop or `change_requested`; they are only in `activity_log`. Failures are always shown. Each attempt has a server UUID,
 returned in the `X-Order-Attempt-Id` response header. The API still returns HTTP 201
 when an order is saved, even if sending a notification fails.
 

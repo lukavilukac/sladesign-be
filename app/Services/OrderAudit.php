@@ -74,9 +74,9 @@ class OrderAudit
         })->log($event);
     }
 
-    public function failure(string $event, Throwable $exception, string $phase, ?Order $order = null): void
+    public function failure(string $event, Throwable $exception, string $phase, ?Order $order = null, array $properties = []): void
     {
-        $this->record($event, $order, [
+        $this->record($event, $order, $properties + [
             'phase' => $phase,
             'exception' => $exception::class,
             'message' => mb_substr($exception->getMessage(), 0, 4000),

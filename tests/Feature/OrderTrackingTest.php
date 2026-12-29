@@ -68,6 +68,9 @@ class OrderTrackingTest extends TestCase
         $this->assertSame('PE123456789RS', $change->attribute_changes['attributes']['tracking_number']);
         $this->assertNull($change->attribute_changes['old']['tracking_number']);
         $this->assertSame(1, Activity::where('event', 'mail_sent')->where('order_id', $order->id)->count());
+        $history = $this->getJson('/admin/orders/'.$order->id.'/history')->assertOk()->assertJsonPath('data.0.properties.mail', 'OrderShipped');
+        $this->assertSame(['mail_sent', 'mail_sending', 'order.updated'], array_slice(array_column($history->json('data'), 'event'), 0, 3));
+        $this->assertNotContains('change_requested', array_column($history->json('data'), 'event'));
         $this->get('/admin/orders/'.$order->id)->assertOk()
             ->assertInertia(fn (Assert $page) => $page->where('order.tracking_number', 'PE123456789RS'));
     }

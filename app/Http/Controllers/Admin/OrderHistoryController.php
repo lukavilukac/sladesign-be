@@ -11,6 +11,10 @@ use Spatie\Activitylog\Models\Activity;
 
 class OrderHistoryController
 {
+    /** Steps of every successful order. They stay in the database, the admin sees only "Order saved". */
+    private const CREATION_STEPS = ['request_received', 'validation_passed', 'customer_prepared', 'shipping_prepared',
+        'order.created', 'orderline.created', 'orderlinemodifier.created'];
+
     public function attempts(Request $request)
     {
         $filters = $request->validate([
@@ -49,6 +53,11 @@ class OrderHistoryController
     private function history(Request $request, $query)
     {
         $filters = $request->validate(['type' => 'nullable|in:all,errors,changes']);
+        // Without an attempt, an item was added to an order that already existed: that is a real change.
+        $query->where('event', '!=', 'change_requested') // The change itself or its failure follows.
+            ->whereNot(fn ($query) => $query->whereNotNull('attempt_id')->whereIn('event', self::CREATION_STEPS))
+            ->whereNot(fn ($query) => $query->whereIn('event', ['mail_sending', 'mail_sent'])
+                ->where('properties->recipient_type', 'admin'));
         if (($filters['type'] ?? null) === 'errors') {
             $query->whereIn('event', ['creation_failed', 'validation_failed', 'request_failed', 'mail_failed', 'change_failed']);
         } elseif (($filters['type'] ?? null) === 'changes') {

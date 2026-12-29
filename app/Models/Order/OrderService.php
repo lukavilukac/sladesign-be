@@ -179,9 +179,10 @@ class OrderService
     private function sendOrderMail(Order $order, Mailable $mail, ?string $recipient, string $kind): bool
     {
         $audit = app(OrderAudit::class);
+        $about = ['recipient_type' => $kind, 'mail' => class_basename($mail)];
         $sent = false;
         try {
-            $audit->record('mail_sending', $order, ['recipient_type' => $kind], system: true);
+            $audit->record('mail_sending', $order, $about, system: true);
             try {
                 if ($recipient === null || trim($recipient) === '') {
                     throw new \RuntimeException('Order notification recipient is not configured.');
@@ -190,7 +191,7 @@ class OrderService
                 $sent = true;
             } catch (Throwable $exception) {
                 $audit->attempt?->update(['status' => 'created_with_mail_errors']);
-                $audit->failure('mail_failed', $exception, $kind.'_mail', $order);
+                $audit->failure('mail_failed', $exception, $kind.'_mail', $order, $about);
                 Log::error('Order notification failed', [
                     'order_id' => $order->id, 'attempt_id' => $audit->attempt?->id,
                     'phase' => $kind.'_mail', 'exception' => $exception,
@@ -198,7 +199,7 @@ class OrderService
 
                 return false;
             }
-            $audit->record('mail_sent', $order, ['recipient_type' => $kind], system: true);
+            $audit->record('mail_sent', $order, $about, system: true);
         } catch (Throwable $exception) {
             // Even an audit failure after commit must not turn a saved order into an HTTP 500.
             report($exception);

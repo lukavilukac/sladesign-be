@@ -215,7 +215,11 @@ test('a pickup order is clearly marked in the admin', async ({ page, request }) 
     expect(response.status()).toBe(201);
 
     await openAdmin(page, '/admin/orders');
-    await expect(page.locator('li').filter({ hasText: 'Licno Preuzima' })).toContainText('Lično preuzimanje');
+    const card = page.locator('li').filter({ hasText: 'Licno Preuzima' });
+    await expect(card).toContainText('Lično preuzimanje');
+    await card.getByRole('link', { name: 'View full' }).click();
+    await expect(page).toHaveURL(/\/admin\/orders\/\d+$/);
+    await expect(page.getByLabel('Order history')).toBeVisible();
     await page.goto('/admin/table-orders');
     const row = page.getByRole('row', { name: /Licno Preuzima/ });
     await expect(row).toContainText('Lično preuzimanje');
@@ -228,7 +232,7 @@ test('a pickup order is clearly marked in the admin', async ({ page, request }) 
     const time = page.getByLabel('Ready for Pickup From');
     const saveTime = page.getByRole('button', { name: 'Save and email customer' });
     const emails = page.getByLabel('Order history').getByText('Email accepted by mailer');
-    await expect(emails).toHaveCount(2); // Order confirmation and the mail to the shop
+    await expect(emails).toHaveCount(1); // Order confirmation; the mail to the shop is not shown
     await expect(saveTime).toBeDisabled();
 
     await time.fill('2020-01-01T10:00');
@@ -241,14 +245,14 @@ test('a pickup order is clearly marked in the admin', async ({ page, request }) 
     await expect(page.getByText('Pickup time emailed to the customer!')).toBeVisible();
     await expect(time).toHaveValue('2099-12-25T17:00');
     await expect(page.getByRole('alert')).toHaveCount(0);
-    await expect(emails).toHaveCount(3);
+    await expect(emails).toHaveCount(2);
 
     await page.getByRole('button', { name: 'Email again' }).click();
-    await expect(emails).toHaveCount(4);
+    await expect(emails).toHaveCount(3);
     await time.fill('');
     await page.getByRole('button', { name: 'Remove time' }).click();
     await expect(page.getByText('Pickup time removed!')).toBeVisible();
-    await expect(emails).toHaveCount(4);
+    await expect(emails).toHaveCount(3);
 });
 
 test('a tracking number is checked, emailed to the customer and can be removed', async ({ page, request }) => {
@@ -268,7 +272,7 @@ test('a tracking number is checked, emailed to the customer and can be removed',
     const emails = history.getByText('Email accepted by mailer');
     await expect(page.getByLabel('Ready for Pickup From')).toHaveCount(0); // This order is delivered
     await expect(page.getByRole('button', { name: 'Pending' })).toBeVisible();
-    await expect(emails).toHaveCount(2); // Order confirmation and the mail to the shop
+    await expect(emails).toHaveCount(1); // Order confirmation; the mail to the shop is not shown
     await expect(saveNumber).toBeDisabled();
 
     await number.fill('PE12345');
@@ -281,17 +285,18 @@ test('a tracking number is checked, emailed to the customer and can be removed',
     await number.press('Enter');
     await expect(page.getByText('Tracking number emailed to the customer!')).toBeVisible();
     await expect(number).toHaveValue('PE123456789RS');
+    await expect(history.getByText('customer email · tracking number')).toHaveCount(2); // Sending and accepted
     await expect(page.getByRole('alert')).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Sent' })).toBeVisible();
-    await expect(emails).toHaveCount(3);
+    await expect(emails).toHaveCount(2);
 
     await page.getByRole('button', { name: 'Email again' }).click();
-    await expect(emails).toHaveCount(4);
+    await expect(emails).toHaveCount(3);
     await number.fill('');
     await page.getByRole('button', { name: 'Remove number' }).click();
     await expect(page.getByText('Tracking number removed!')).toBeVisible();
     await expect(saveNumber).toBeDisabled();
-    await expect(emails).toHaveCount(4);
+    await expect(emails).toHaveCount(3);
 });
 
 test('the modal on the order list emails a tracking number or a pickup time', async ({ page, request }) => {

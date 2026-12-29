@@ -399,7 +399,8 @@ class OrderAuditTest extends TestCase
             $this->assertDatabaseHas('activity_log', ['event' => $event, 'order_id' => $order->id]);
         }
         $this->getJson('/admin/orders/'.$order->id.'/history?type=changes')->assertOk()
-            ->assertJsonFragment(['event' => 'orderline.updated']);
+            ->assertJsonFragment(['event' => 'orderline.updated'])
+            ->assertJsonFragment(['event' => 'orderlinemodifier.created']);
     }
 
     public function test_history_and_payload_routes_are_admin_only_and_scoped_to_the_order(): void
@@ -422,7 +423,9 @@ class OrderAuditTest extends TestCase
         $this->get('/admin/order-attempts/'.$attempt->id)->assertOk()->assertInertia(fn (Assert $page) => $page
             ->component('Admin/Orders/Attempt')->where('attempt.id', $attempt->id)->has('attempt.payload'));
         $history = $this->getJson('/admin/orders/'.$order->id.'/history')->assertOk();
-        $this->assertCount(11, $history->json('data'));
+        // The steps of creating the order and the mail to the shop are recorded, but not shown.
+        $this->assertSame(['mail_sent', 'mail_sending', 'order_committed'], array_column($history->json('data'), 'event'));
+        $this->assertSame('customer', $history->json('data.0.properties.recipient_type'));
         foreach ($history->json('data') as $entry) {
             $this->assertSame($attempt->id, $entry['attempt_id']);
         }
@@ -443,8 +446,8 @@ class OrderAuditTest extends TestCase
             app(OrderAudit::class)->record('test_event', $order);
         }
         $this->actingAs(User::factory()->admin()->create());
-        $this->getJson('/admin/orders/'.$order->id.'/history')->assertJsonCount(25, 'data')->assertJsonPath('total', 41);
-        $this->getJson('/admin/orders/'.$order->id.'/history?page=2')->assertJsonCount(16, 'data');
+        $this->getJson('/admin/orders/'.$order->id.'/history')->assertJsonCount(25, 'data')->assertJsonPath('total', 33);
+        $this->getJson('/admin/orders/'.$order->id.'/history?page=2')->assertJsonCount(8, 'data');
         $this->get('/admin/order-attempts?checkout_id='.$payload['checkout_id'])->assertInertia(fn (Assert $page) => $page->has('attempts.data', 2));
         $this->assertDatabaseCount('orders', 1);
     }

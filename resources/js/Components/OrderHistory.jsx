@@ -13,6 +13,10 @@ const labels = {
     'orderlinemodifier.created': 'Modifier added', 'orderlinemodifier.deleted': 'Modifier removed',
     'shipping.updated': 'Shipping changed', 'user.updated': 'Customer details changed',
 };
+const mailNames = {
+    OrderConfirmation: 'order confirmation', OrderShipped: 'tracking number',
+    OrderReadyForPickup: 'pickup time', OrderToAdmin: 'new order',
+};
 const statusNames = {1: 'Pending', 2: 'In Progress', 3: 'Sent', 4: 'Done', 5: 'Failed'};
 const valueText = (key, value) => key === 'order_status_id' ? (statusNames[value] ?? value) : JSON.stringify(value ?? null);
 
@@ -63,6 +67,7 @@ export default function OrderHistory({endpoint}) {
                         <p className="mt-1 text-sm text-gray-600">
                             {entry.properties.actor?.name ?? 'Unknown'}{entry.properties.actor?.id ? ` · User #${entry.properties.actor.id}` : ''}
                             {entry.properties.recipient_type ? ` · ${entry.properties.recipient_type} email` : ''}
+                            {mailNames[entry.properties.mail] ? ` · ${mailNames[entry.properties.mail]}` : ''}
                             {entry.properties.entity_id ? ` · ${entry.properties.entity} #${entry.properties.entity_id}` : ''}
                         </p>
                         {entry.properties.exception && <p className="mt-2 break-words text-sm text-red-700">{entry.properties.exception}: {entry.properties.message}</p>}
