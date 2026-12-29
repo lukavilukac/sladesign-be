@@ -248,6 +248,12 @@ the status does not email the customer. Canceled and failed orders are not in th
 
 The names are in the table `order_statuses` (the board) and in `resources/js/orderStatuses.js` (everything else).
 
+## Orders by date
+
+The board and the table show the orders from one day to another, both included, by the time in Belgrade. Without a choice that
+is the last 45 days, with today. The choice is in the address of the page (`?from=2026-12-01&to=2026-12-29`),
+so it stays after a refresh and after changing a status.
+
 ## Pickup time
 
 For a pickup order the admin enters, in the same two places, one day and the time from

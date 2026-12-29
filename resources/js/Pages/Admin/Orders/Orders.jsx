@@ -4,10 +4,11 @@ import axios from "axios";
 import {DragDropContext} from "@hello-pangea/dnd";
 import CancellationReason from "@/Components/CancellationReason.jsx";
 import Column from "@/Components/Column";
+import OrderPeriod from "@/Components/OrderPeriod.jsx";
 import {router} from "@inertiajs/react";
 import { CANCELED, CANCELLATION_REQUESTED } from "@/orderStatuses.js";
 
-const Orders = () => {
+const Orders = ({from, to, today}) => {
 
     const [orders, setOrders] = useState(null);
     const [askingReason, setAskingReason] = useState(null); // The order that is moved to the cancellation requests
@@ -62,7 +63,7 @@ const Orders = () => {
     }
 
     const fetchOrders = async () => {
-        const {data} = await axios.get(route('admin.orders.all')); //map ids to become string values
+        const {data} = await axios.get(route('admin.orders.all'), {params: {from, to}}); //map ids to become string values
 
         const columnOrder = data.json.columnOrder.map(el=>el.toString());
 
@@ -87,11 +88,13 @@ const Orders = () => {
 
     useEffect(() => {
         fetchOrders();
-    },[]);
+    },[from, to]);
 
     return <AdminLayout>
 
         {askingReason && <CancellationReason order={askingReason} onClose={() => setAskingReason(null)} onSaved={fetchOrders}/>}
+
+        <div className="mb-4"><OrderPeriod from={from} to={to} today={today}/></div>
 
         {orders && <DragDropContext onDragEnd={onDragEnd}>
             <div className="flex gap-2 overflow-x-auto">

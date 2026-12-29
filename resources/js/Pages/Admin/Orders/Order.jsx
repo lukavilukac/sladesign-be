@@ -8,6 +8,9 @@ import { isPickup, orderAddress } from "@/orderAddress.js";
 import { formatDay } from "@/visitorFormat.js";
 
 const Order = ({order, shippingPrice, visitor, attempts = []}) => {
+    // Back to the board or the table with the same dates
+    const cameFrom = globalThis.document?.referrer ?? ''; // There is no document on the server
+    const backTo = /\/admin\/(orders|table-orders)(\?|$)/.test(cameFrom) ? cameFrom : route('admin.tableOrders');
     const contact = order.shipping ?? order.user;
 
     return <AdminLayout>
@@ -108,7 +111,7 @@ const Order = ({order, shippingPrice, visitor, attempts = []}) => {
                 </dl>
             </div>
             <div class="flex justify-end">
-                <a href={route('admin.tableOrders')} class="bg-indigo-600 hover:bg-blue-700 text-white font-bold py-2 px-4 m-2 rounded-sm">
+                <a href={backTo} class="bg-indigo-600 hover:bg-blue-700 text-white font-bold py-2 px-4 m-2 rounded-sm">
                     Back
                 </a>
             </div>

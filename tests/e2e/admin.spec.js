@@ -431,6 +431,48 @@ test('a cancellation needs a reason, which stays with a canceled order', async (
     await expect(column('Cancellation requested')).toContainText('Predugo ceka');
 });
 
+test('orders are shown by date, without a choice of the last 45 days', async ({ page }) => {
+    const today = new Date().toLocaleDateString('sv', { timeZone: 'Europe/Belgrade' });
+    const first = new Date(Date.parse(today) - 44 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+    const from = page.getByLabel('From', { exact: true });
+    const to = page.getByLabel('to', { exact: true });
+    const show = page.getByRole('button', { name: 'Show', exact: true });
+    const row = page.getByRole('row', { name: /Modal Dostava/ });
+
+    await openAdmin(page, '/admin/orders');
+    for (const [path, order] of [['/admin/table-orders', row], ['/admin/orders', page.locator('li').filter({ hasText: 'Modal Dostava' })]]) {
+        await page.goto(path);
+        await expect(from).toHaveValue(first);
+        await expect(to).toHaveValue(today);
+        await expect(order).toBeVisible();
+        await from.fill('2020-01-01');
+        await to.fill('2020-01-31');
+        const loaded = page.waitForResponse(response => response.url().includes('/orders/all'));
+        await show.click();
+        await loaded;
+        await expect(page).toHaveURL(/from=2020-01-01&to=2020-01-31$/);
+        await expect(to).toHaveValue('2020-01-31');
+        await expect(order).toHaveCount(0);
+    }
+
+    await page.goto('/admin/table-orders?from=2020-01-01&to=2020-01-31');
+    await expect(page.getByText('No orders in this period.')).toBeVisible();
+    await to.fill(today);
+    await show.click();
+    await expect(row).toBeVisible();
+    for (const [before, after] of [['Sent', 'Paid'], ['Paid', 'Sent']]) { // The chosen days stay
+        await row.getByRole('button', { name: before }).click();
+        await page.getByRole('menuitem', { name: after, exact: true }).click();
+        await expect(row.getByRole('button', { name: after })).toBeVisible();
+        await expect(page).toHaveURL(/from=2020-01-01/);
+        await expect(from).toHaveValue('2020-01-01');
+    }
+    await row.getByRole('link', { name: /View/ }).click();
+    await page.getByRole('link', { name: 'Back', exact: true }).click();
+    await expect(page).toHaveURL(/table-orders\?from=2020-01-01/);
+    await expect(row).toBeVisible();
+});
+
 test('an image in use and a file that is not an image are rejected', async ({ page }) => {
     await openAdmin(page, '/admin/product/images');
     await page.locator('main input[type="file"]').setInputFiles({ name: 'a.txt', mimeType: 'text/plain', buffer: Buffer.from('text') });

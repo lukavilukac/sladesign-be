@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Models\Order\Order;
 use App\Models\Order\OrderPricing;
 use App\Models\Order\OrderService;
+use App\Models\Stats\ShopStats;
 use App\Models\Stats\VisitorEvent;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -14,6 +15,8 @@ use Inertia\Inertia;
 
 class OrderController
 {
+    private const DEFAULT_DAYS = 45; // With today
+
     protected OrderService $orderService;
 
     public function __construct(OrderService $orderService)
@@ -21,9 +24,31 @@ class OrderController
         $this->orderService = $orderService;
     }
 
-    public function index()
+    public function index(Request $request)
     {
-        return Inertia::render('Admin/Orders/Orders');
+        return Inertia::render('Admin/Orders/Orders', $this->periodProps($request));
+    }
+
+    /**
+     * The first and the last day of the shown orders, without a choice the last 45 days.
+     *
+     * @return array{Carbon, Carbon}
+     */
+    private function period(Request $request): array
+    {
+        $request->validate(['from' => 'nullable|date_format:Y-m-d', 'to' => 'nullable|date_format:Y-m-d']);
+        $today = now(ShopStats::TIMEZONE)->startOfDay();
+        $to = $request->filled('to') ? Carbon::parse($request->input('to'), ShopStats::TIMEZONE)->min($today) : $today->copy();
+        $from = $request->filled('from') ? Carbon::parse($request->input('from'), ShopStats::TIMEZONE) : $to->copy()->subDays(self::DEFAULT_DAYS - 1);
+
+        return [$from->min($to), $to];
+    }
+
+    private function periodProps(Request $request): array
+    {
+        [$from, $to] = $this->period($request);
+
+        return ['from' => $from->toDateString(), 'to' => $to->toDateString(), 'today' => now(ShopStats::TIMEZONE)->toDateString()];
     }
 
     public function show($id)
@@ -57,15 +82,15 @@ class OrderController
         ] : null;
     }
 
-    public function tableOrders()
+    public function tableOrders(Request $request)
     {
-        return Inertia::render('Admin/OrdersTable/TableOrders');
+        return Inertia::render('Admin/OrdersTable/TableOrders', $this->periodProps($request));
     }
 
-    public function all()
+    public function all(Request $request)
     {
-        $orders = $this->orderService->getAllOrdersForAdmin();
-        $statuses = $this->orderService->getAllOrderStatusesForAdmin();
+        $orders = $this->orderService->getOrdersForAdmin(...$this->period($request));
+        $statuses = $this->orderService->getOrderStatusesForAdmin($orders);
 
         $response = [
             'json' => [

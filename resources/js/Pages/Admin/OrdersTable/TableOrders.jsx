@@ -2,12 +2,13 @@ import AdminLayout from "@/Layouts/AdminLayout.jsx";
 import axios from "axios";
 import React, {useEffect, useState} from 'react';
 import StatusDropdown from "@/Components/Core/StatusDropdown.jsx";
+import OrderPeriod from "@/Components/OrderPeriod.jsx";
 import {usePage} from "@inertiajs/react";
 import { orderAddress } from "@/orderAddress.js";
 
-const TableOrders = () => {
+const TableOrders = ({from, to, today}) => {
 
-    const [orders, setOrders] = useState([]);
+    const [orders, setOrders] = useState(null);
 
     const { props } = usePage();
     const { flash } = props;
@@ -16,7 +17,7 @@ const TableOrders = () => {
         // Function to fetch data from the API
         const fetchOrders = async () => {
             try {
-                const response = await axios.get(route('admin.orders.all'));
+                const response = await axios.get(route('admin.orders.all'), {params: {from, to}});
                 // const json = await response.json();
                 setOrders(response.data.json.orders);
             } catch (error) {
@@ -26,7 +27,7 @@ const TableOrders = () => {
 
         // Call the fetchData function on page load
         fetchOrders();
-    }, [flash]);
+    }, [flash, from, to]);
 
     return <AdminLayout>
 
@@ -35,9 +36,10 @@ const TableOrders = () => {
                 <div className="sm:flex-auto">
                     <h1 className="text-base font-semibold leading-6 text-gray-900">Orders</h1>
                     <p className="mt-2 text-sm text-gray-700">
-                        A list of all the orders including their info.
+                        A list of the orders in the chosen period including their info.
                     </p>
                 </div>
+                <div className="mt-4 sm:ml-16 sm:mt-0"><OrderPeriod from={from} to={to} today={today}/></div>
 {/*                <div className="mt-4 sm:ml-16 sm:mt-0 sm:flex-none">
                     <a
                         href={route('admin.modifiers.new')}
@@ -128,6 +130,7 @@ const TableOrders = () => {
                             ))}
                             </tbody>
                         </table>
+                        {orders && Object.keys(orders).length === 0 && <p className="py-6 text-sm text-gray-500">No orders in this period.</p>}
                     </div>
                 </div>
             </div>

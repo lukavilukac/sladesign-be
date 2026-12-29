@@ -12,6 +12,8 @@ use App\Services\OrderAudit;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Mail\Mailable;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
@@ -19,27 +21,27 @@ use Throwable;
 
 class OrderService
 {
-    public function getAllOrdersForAdmin()
+    public function getOrdersForAdmin(Carbon $from, Carbon $to)
     {
-        return Order::orderBy('id', 'desc')
+        return Order::whereBetween('order_date', [$from->copy()->startOfDay()->utc(), $to->copy()->endOfDay()->utc()])
+            ->orderBy('id', 'desc')
             ->with('order_lines.product.product_image', 'order_lines.modifiers', 'user', 'shipping')->get()
             ->mapWithKeys(function ($order) {
                 return [$order->id => $order];
             });
     }
 
-    public function getAllOrderStatusesForAdmin()
+    public function getOrderStatusesForAdmin(Collection $orders)
     {
-        $orderStatuses = OrderStatus::with('orders')
+        $orderStatuses = OrderStatus::query()
             ->orderByRaw('id = ?', [Order::FAILED])->orderBy('id')->get() // The columns of the board, Failed is the last
             ->mapWithKeys(function ($orderStatus) {
                 return [$orderStatus->id => $orderStatus];
             });
-        $orderStatuses->map(function ($status) {// frontend requres like this
-            $status->orderIds = $status->orders->pluck('id')->map(function ($id) {
+        $orderStatuses->map(function ($status) use ($orders) {// frontend requres like this
+            $status->orderIds = $orders->where('order_status_id', $status->id)->pluck('id')->sort()->map(function ($id) {
                 return (string) $id;
             })->values();
-            unset($status->orders);
         });
 
         return $orderStatuses;
